@@ -1,0 +1,10 @@
+.git
+.runtime
+data
+bin
+output
+web/node_modules
+deploy/runtime
+deploy/.env
+*.log
+.DS_Store

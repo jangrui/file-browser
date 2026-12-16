@@ -1,0 +1,15 @@
+FileBrowser 已生成 Kubernetes 资源（尚未验证集群部署）。
+
+访问地址：{{ if .Values.ingress.enabled }}{{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}{{ .Values.ingress.path }}{{ else }}使用 kubectl port-forward svc/{{ include "filebrowser.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}{{ end }}
+
+检查：
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "filebrowser.fullname" . }}
+  kubectl -n {{ .Release.Namespace }} get ingress,pvc,pod
+
+{{ if or .Values.secrets.create .Values.secrets.existingSecret }}认证与数据库变量来自 Secret {{ include "filebrowser.secretName" . }}。{{ else }}未配置 Secret；外部 PostgreSQL 的 FB_DB_DSN 与可选 FB_SECURITY_MASTER_KEY 必须由部署者提供。{{ end }}
+
+首次创建管理员（密码从 stdin 输入，不写入仓库）：
+  kubectl -n {{ .Release.Namespace }} exec -it deploy/{{ include "filebrowser.fullname" . }} -- \
+    filebrowser admin create --config /etc/filebrowser/config.yml --username admin --password-stdin
+
+请确认外部系统使用一致的数字 uid/gid，/uploads 在所有副本间共享，Ingress 大文件超时满足部署需求。

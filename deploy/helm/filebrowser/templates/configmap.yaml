@@ -1,0 +1,10 @@
+{{- include "filebrowser.validators" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "filebrowser.fullname" . }}
+  labels:
+    {{- include "filebrowser.labels" . | nindent 4 }}
+data:
+  config.yml: |
+    {{- toYaml .Values.config | nindent 4 }}

@@ -1,0 +1,199 @@
+/* 设计令牌（Design Tokens）：统一色彩、字体、间距、圆角、阴影、层级与布局维度 */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* 字体 */
+  --fb-font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, -apple-system, sans-serif;
+  --fb-font-mono: 'SFMono-Regular', 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+
+  /* 字号与行高 */
+  --fb-text-2xs: 10px;
+  --fb-text-xs: 11px;
+  --fb-text-sm: 12px;
+  --fb-text-base: 13px;
+  --fb-text-md: 14px;
+  --fb-text-lg: 16px;
+  --fb-text-xl: 18px;
+  --fb-text-2xl: 22px;
+
+  /* 间距标尺 */
+  --fb-space-1: 4px;
+  --fb-space-2: 8px;
+  --fb-space-3: 12px;
+  --fb-space-4: 16px;
+  --fb-space-5: 20px;
+  --fb-space-6: 24px;
+  --fb-space-8: 32px;
+
+  /* 圆角规范 */
+  --fb-radius-xs: 4px;
+  --fb-radius-sm: 6px;
+  --fb-radius-md: 8px;
+  --fb-radius-lg: 10px;
+  --fb-radius-xl: 14px;
+  --fb-radius-pill: 999px;
+
+  /* 表面与背景色 */
+  --fb-bg-canvas: #f3f6f5;
+  --fb-bg-surface: #ffffff;
+  --fb-bg-surface-elevated: #fbfcfc;
+  --fb-bg-surface-subtle: #f6f8f8;
+  --fb-bg-surface-hover: #f1f6f4;
+  --fb-bg-glass: rgba(255, 255, 255, 0.92);
+  --fb-bg-mask: rgba(255, 255, 255, 0.72);
+  --fb-bg-backdrop: rgba(12, 25, 28, 0.46);
+  --fb-bg-media: #132226;
+  --fb-bg-media-card: #233b40;
+  --fb-bg-image-stage: #eef1f1;
+
+  /* 侧边栏与品牌深色面 */
+  --fb-bg-sidebar: #193337;
+  --fb-bg-sidebar-deep: #173438;
+  --fb-bg-sidebar-hover: rgba(255, 255, 255, 0.065);
+  --fb-bg-sidebar-active: #275157;
+  --fb-bg-sidebar-card: rgba(255, 255, 255, 0.045);
+  --fb-border-sidebar: rgba(255, 255, 255, 0.08);
+  --fb-text-sidebar: #dfe9e7;
+  --fb-text-sidebar-strong: #ffffff;
+  --fb-text-sidebar-muted: #9eb4b2;
+  --fb-text-sidebar-dim: #799895;
+
+  /* 文本色阶 */
+  --fb-text-primary: #1c2a31;
+  --fb-text-secondary: #41515a;
+  --fb-text-muted: #68757d;
+  --fb-text-subtle: #8b969c;
+  --fb-text-on-primary: #ffffff;
+
+  /* 边框色阶 */
+  --fb-border: #dde3e6;
+  --fb-border-subtle: #edf0f1;
+  --fb-border-strong: #bfd2cd;
+  --fb-border-selection: #6ca198;
+
+  /* 品牌主色与语义色 */
+  --fb-primary: #256a63;
+  --fb-primary-hover: #2d7770;
+  --fb-primary-deep: #173b3a;
+  --fb-primary-soft: #e8f2ef;
+  --fb-primary-soft-border: #d4e6e0;
+  --fb-primary-ring: rgba(37, 106, 99, 0.48);
+
+  --fb-info: #2f6476;
+  --fb-info-soft: #eaf2f5;
+  --fb-success: #39705b;
+  --fb-success-soft: #e9f4ef;
+  --fb-warning: #a66b20;
+  --fb-warning-soft: #faf3e6;
+  --fb-danger: #a94545;
+  --fb-danger-soft: rgba(169, 69, 69, 0.1);
+  --fb-danger-border: rgba(169, 69, 69, 0.35);
+
+  /* 文件类型图标语义色 */
+  --fb-icon-folder: #b47d2a;
+  --fb-icon-image: #3d7d65;
+  --fb-icon-audio: #6e5ca3;
+  --fb-icon-video: #995367;
+  --fb-icon-archive: #876b36;
+  --fb-icon-pdf: #b04646;
+  --fb-icon-text: #2e6f85;
+  --fb-icon-data: #256a63;
+  --fb-icon-doc: #336699;
+  --fb-icon-sheet: #2f7a54;
+  --fb-icon-slide: #b55d35;
+  --fb-icon-plain: #6d7c85;
+
+  /* 阴影层级 */
+  --fb-shadow-xs: 0 1px 2px rgba(21, 38, 44, 0.04);
+  --fb-shadow-sm: 0 1px 2px rgba(21, 38, 44, 0.04), 0 8px 24px rgba(21, 38, 44, 0.04);
+  --fb-shadow-md: 0 14px 36px rgba(21, 38, 44, 0.12);
+  --fb-shadow-lg: 0 22px 54px rgba(11, 25, 27, 0.22);
+  --fb-shadow-fab: 0 8px 24px rgba(25, 74, 69, 0.28);
+
+  /* 层级（Z-index） */
+  --fb-z-topbar: 20;
+  --fb-z-sidebar: 30;
+  --fb-z-fab: 40;
+  --fb-z-panel: 50;
+  --fb-z-drop-overlay: 80;
+  --fb-z-dnd-overlay: 1200;
+
+  /* 布局尺寸 */
+  --sidebar-width: 258px;
+  --topbar-height: 64px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --fb-bg-canvas: #0e1618;
+  --fb-bg-surface: #141f22;
+  --fb-bg-surface-elevated: #19262a;
+  --fb-bg-surface-subtle: #182427;
+  --fb-bg-surface-hover: #1e2d31;
+  --fb-bg-glass: rgba(20, 31, 34, 0.92);
+  --fb-bg-mask: rgba(14, 22, 24, 0.76);
+  --fb-bg-backdrop: rgba(4, 9, 10, 0.65);
+  --fb-bg-media: #0a1214;
+  --fb-bg-media-card: #152529;
+  --fb-bg-image-stage: #101a1c;
+
+  --fb-bg-sidebar: #0d1d20;
+  --fb-bg-sidebar-deep: #0b181b;
+  --fb-bg-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --fb-bg-sidebar-active: #1e4247;
+  --fb-bg-sidebar-card: rgba(255, 255, 255, 0.035);
+  --fb-border-sidebar: rgba(255, 255, 255, 0.07);
+  --fb-text-sidebar: #d4e2df;
+  --fb-text-sidebar-strong: #f2f8f7;
+  --fb-text-sidebar-muted: #8ea6a3;
+  --fb-text-sidebar-dim: #698582;
+
+  --fb-text-primary: #e6eff0;
+  --fb-text-secondary: #b7c6c9;
+  --fb-text-muted: #8b9da1;
+  --fb-text-subtle: #6d7f84;
+  --fb-text-on-primary: #ffffff;
+
+  --fb-border: #253438;
+  --fb-border-subtle: #1e2b2f;
+  --fb-border-strong: #395b56;
+  --fb-border-selection: #4d9a8f;
+
+  --fb-primary: #348b82;
+  --fb-primary-hover: #3ea399;
+  --fb-primary-deep: #1b4a46;
+  --fb-primary-soft: rgba(52, 139, 130, 0.16);
+  --fb-primary-soft-border: rgba(77, 154, 143, 0.34);
+  --fb-primary-ring: rgba(62, 163, 153, 0.52);
+
+  --fb-info: #5aa3bb;
+  --fb-info-soft: rgba(90, 163, 187, 0.15);
+  --fb-success: #52a684;
+  --fb-success-soft: rgba(82, 166, 132, 0.15);
+  --fb-warning: #d89b44;
+  --fb-warning-soft: rgba(216, 155, 68, 0.15);
+  --fb-danger: #d96b6b;
+  --fb-danger-soft: rgba(217, 107, 107, 0.16);
+  --fb-danger-border: rgba(217, 107, 107, 0.4);
+
+  --fb-icon-folder: #d9a048;
+  --fb-icon-image: #5fb897;
+  --fb-icon-audio: #9c8ad6;
+  --fb-icon-video: #cb7b92;
+  --fb-icon-archive: #c29e59;
+  --fb-icon-pdf: #dc7272;
+  --fb-icon-text: #5ba4bd;
+  --fb-icon-data: #49aa9f;
+  --fb-icon-doc: #6a9fd4;
+  --fb-icon-sheet: #56ad80;
+  --fb-icon-slide: #d8835b;
+  --fb-icon-plain: #8b9da5;
+
+  --fb-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --fb-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --fb-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --fb-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.58);
+  --fb-shadow-fab: 0 10px 28px rgba(0, 0, 0, 0.45);
+}

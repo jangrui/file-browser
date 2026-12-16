@@ -1,0 +1,67 @@
+{{- range $name, $p := .Values.persistence }}
+{{- if eq $p.type "pvc" }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "filebrowser.claimName" (list $ $name) }}
+  labels:
+    {{- include "filebrowser.labels" $ | nindent 4 }}
+    filebrowser/volume: {{ $name | quote }}
+spec:
+  accessModes:
+    {{- toYaml $p.accessModes | nindent 4 }}
+  {{- with $p.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $p.size | quote }}
+{{- else if eq $p.type "nfs" }}
+{{- $nfs := $p.nfs }}
+{{- if not (and $nfs.server $nfs.path) }}
+{{- fail (printf "persistence.%s.nfs.server 与 persistence.%s.nfs.path 必填" $name $name) }}
+{{- end }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "filebrowser.volumeName" (list $ $name) }}
+  labels:
+    {{- include "filebrowser.selectorLabels" $ | nindent 4 }}
+    filebrowser/volume: {{ $name | quote }}
+spec:
+  capacity:
+    storage: {{ $p.size | quote }}
+  accessModes:
+    {{- toYaml $p.accessModes | nindent 4 }}
+  nfs:
+    server: {{ $nfs.server | quote }}
+    path: {{ $nfs.path | quote }}
+  {{- with $nfs.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    name: {{ include "filebrowser.claimName" (list $ $name) }}
+    namespace: {{ $.Release.Namespace }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "filebrowser.claimName" (list $ $name) }}
+  labels:
+    {{- include "filebrowser.labels" $ | nindent 4 }}
+    filebrowser/volume: {{ $name | quote }}
+spec:
+  accessModes:
+    {{- toYaml $p.accessModes | nindent 4 }}
+  storageClassName: ""
+  volumeName: {{ include "filebrowser.volumeName" (list $ $name) }}
+  resources:
+    requests:
+      storage: {{ $p.size | quote }}
+{{- end }}
+{{- end }}

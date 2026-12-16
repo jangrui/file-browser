@@ -1,0 +1,105 @@
+/* 全局动画与交互动效规范 */
+:root {
+  --fb-duration-instant: 90ms;
+  --fb-duration-fast: 140ms;
+  --fb-duration-base: 200ms;
+  --fb-duration-slow: 280ms;
+
+  --fb-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --fb-ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --fb-ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes fb-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fb-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fb-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fb-slide-in-left {
+  from {
+    transform: translateX(-14px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fb-audio-bar {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes fb-drop-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+.fb-page-enter {
+  animation: fb-slide-up var(--fb-duration-base) var(--fb-ease-decelerate) both;
+}
+
+.fb-fade-enter {
+  animation: fb-fade-in var(--fb-duration-fast) var(--fb-ease-standard) both;
+}
+
+.fb-scale-enter {
+  animation: fb-scale-in var(--fb-duration-fast) var(--fb-ease-decelerate) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}

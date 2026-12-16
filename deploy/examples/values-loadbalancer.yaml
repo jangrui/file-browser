@@ -1,0 +1,57 @@
+fullnameOverride: filebrowser
+replicaCount: 2
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8080
+  labels: {}
+  annotations: {}
+  loadBalancerSourceRanges: []
+
+sftp:
+  service:
+    enabled: true
+    type: LoadBalancer
+    port: 2022
+    targetPort: 2022
+    labels:
+      ip-pool: bgp
+    annotations: {}
+    loadBalancerSourceRanges: []
+
+ingress:
+  enabled: false
+
+config:
+  server:
+    http:
+      base_url: ""
+      cookie_secure: "false"
+  db:
+    driver: postgres
+    dsn: ""
+  sftp:
+    enabled: true
+  webdav:
+    enabled: true
+  upload:
+    max_file_size: 1TB
+    chunk_size: 16MB
+
+env:
+  FB_DB_DRIVER: postgres
+
+persistence:
+  state:
+    size: 1Gi
+    storageClass: standard
+  files:
+    size: 1Gi
+    storageClass: standard
+  temp:
+    size: 5Gi
+    storageClass: standard
+
+networkPolicy:
+  enabled: false

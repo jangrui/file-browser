@@ -1,0 +1,53 @@
+# 先构建本地镜像，或通过 IMAGE 指定镜像仓库和标签
+services:
+  filebrowser:
+    image: ${IMAGE:-file-browser:local}
+    pull_policy: ${FB_PULL_POLICY:-missing}
+    restart: unless-stopped
+    stop_grace_period: 45s
+    user: "0:0"
+    cap_add:
+      - CHOWN
+    environment:
+      FB_DATA_DIR: /state
+      FB_STORAGE_ROOT: /data
+      FB_UPLOAD_TEMP_DIR: /uploads
+      FB_SERVER_HTTP_BASE_URL: ${FB_BASE_URL:-http://localhost:8080}
+      FB_SERVER_HTTP_COOKIE_SECURE: ${FB_COOKIE_SECURE:-auto}
+      FB_DB_DRIVER: ${FB_DB_DRIVER:-sqlite}
+      FB_DB_DSN: ${FB_DB_DSN:-}
+      FB_SECURITY_MASTER_KEY: ${FB_SECURITY_MASTER_KEY:-}
+      FB_ADMIN_USERNAME: ${FB_ADMIN_USERNAME:-admin}
+      FB_ADMIN_PASSWORD: ${FB_ADMIN_PASSWORD:-}
+    ports:
+      - "${FB_BIND_ADDRESS:-127.0.0.1}:${FB_PORT:-8080}:8080"
+      # SFTP 需在 config.yml 中启用 sftp.enabled
+      - "${FB_BIND_ADDRESS:-127.0.0.1}:${FB_SFTP_PORT:-2022}:2022"
+    volumes:
+      - ./config.yml:/etc/filebrowser/config.yml:ro
+      - ${FB_DATA_HOST_PATH:-./runtime/data}:/data
+      - ${FB_STATE_HOST_PATH:-./runtime/state}:/state
+      - ${FB_TEMP_HOST_PATH:-./runtime/uploads}:/uploads
+    # 镜像无 curl/wget，用 bash /dev/tcp 探测 /healthz（含数据库与审计检查）
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q ' 200 '
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "5"

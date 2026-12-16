@@ -1,0 +1,134 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "filebrowser.fullname" . }}
+  labels:
+    {{- include "filebrowser.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "filebrowser.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    {{- $httpRules := list -}}
+    {{- range .Values.networkPolicy.ingress.http -}}
+    {{- if empty (or .cidrs .namespaces .pods) }}
+    {{- fail "networkPolicy.ingress.http[].cidrs、namespaces 或 pods 至少配置一项" }}
+    {{- end }}
+    {{- if and (not (empty .cidrs)) (or (not (empty .namespaces)) (not (empty .pods))) }}
+    {{- fail "networkPolicy.ingress.http[].cidrs 不能与 namespaces 或 pods 同时配置" }}
+    {{- end }}
+    {{- $item := dict -}}
+    {{- if .cidrs -}}
+    {{- $cidrPeers := list -}}
+    {{- range .cidrs -}}
+    {{- $cidrPeers = append $cidrPeers (dict "ipBlock" (dict "cidr" .)) -}}
+    {{- end -}}
+    {{- $_ := set $item "from" $cidrPeers -}}
+    {{- else -}}
+    {{- $peer := dict -}}
+    {{- if .pods -}}
+    {{- $_ := set $peer "podSelector" (dict "matchLabels" .pods) -}}
+    {{- else -}}
+    {{- $_ := set $peer "podSelector" (dict) -}}
+    {{- end -}}
+    {{- if .namespaces -}}
+    {{- $_ := set $peer "namespaceSelector" (dict "matchLabels" .namespaces) -}}
+    {{- end -}}
+    {{- $_ := set $item "from" (list $peer) -}}
+    {{- end -}}
+    {{- $_ := set $item "ports" (list (dict "port" (int $.Values.service.targetPort) "protocol" "TCP")) -}}
+    {{- $httpRules = append $httpRules $item -}}
+    {{- end -}}
+    {{- $sftpRules := list -}}
+    {{- if .Values.config.sftp.enabled -}}
+    {{- range .Values.networkPolicy.ingress.sftp -}}
+    {{- if empty (or .cidrs .namespaces .pods) }}
+    {{- fail "networkPolicy.ingress.sftp[].cidrs、namespaces 或 pods 至少配置一项" }}
+    {{- end }}
+    {{- if and (not (empty .cidrs)) (or (not (empty .namespaces)) (not (empty .pods))) }}
+    {{- fail "networkPolicy.ingress.sftp[].cidrs 不能与 namespaces 或 pods 同时配置" }}
+    {{- end }}
+    {{- $item := dict -}}
+    {{- if .cidrs -}}
+    {{- $sftpCidrPeers := list -}}
+    {{- range .cidrs -}}
+    {{- $sftpCidrPeers = append $sftpCidrPeers (dict "ipBlock" (dict "cidr" .)) -}}
+    {{- end -}}
+    {{- $_ := set $item "from" $sftpCidrPeers -}}
+    {{- else -}}
+    {{- $sftpPeer := dict -}}
+    {{- if .pods -}}
+    {{- $_ := set $sftpPeer "podSelector" (dict "matchLabels" .pods) -}}
+    {{- else -}}
+    {{- $_ := set $sftpPeer "podSelector" (dict) -}}
+    {{- end -}}
+    {{- if .namespaces -}}
+    {{- $_ := set $sftpPeer "namespaceSelector" (dict "matchLabels" .namespaces) -}}
+    {{- end -}}
+    {{- $_ := set $item "from" (list $sftpPeer) -}}
+    {{- end -}}
+    {{- $_ := set $item "ports" (list (dict "port" (int $.Values.sftp.service.targetPort) "protocol" "TCP")) -}}
+    {{- $sftpRules = append $sftpRules $item -}}
+    {{- end -}}
+    {{- end -}}
+    {{- $ingressRules := concat $httpRules $sftpRules -}}
+    {{- if empty $ingressRules }}
+    []
+    {{- else }}
+    {{- toYaml $ingressRules | nindent 4 }}
+    {{- end }}
+  egress:
+    {{- $egressRules := list -}}
+    {{- range $name, $rule := .Values.networkPolicy.egress -}}
+    {{- if eq $name "extra" -}}
+    {{- range $rule -}}
+    {{- if empty (get . "to") }}
+    {{- fail "networkPolicy.egress.extra[] 必须显式配置 to" }}
+    {{- end }}
+    {{- $egressRules = append $egressRules . -}}
+    {{- end -}}
+    {{- else if $rule.enabled -}}
+    {{- if empty (or $rule.cidrs $rule.namespaces $rule.pods) }}
+    {{- fail (printf "networkPolicy.egress.%s 的 cidrs、namespaces 或 pods 至少配置一项" $name) }}
+    {{- end }}
+    {{- if and (not (empty $rule.cidrs)) (or (not (empty $rule.namespaces)) (not (empty $rule.pods))) }}
+    {{- fail (printf "networkPolicy.egress.%s 的 cidrs 不能与 namespaces 或 pods 同时配置" $name) }}
+    {{- end }}
+    {{- $ports := list -}}
+    {{- range $rule.ports -}}
+    {{- $ports = append $ports (dict "port" (int .port) "protocol" (default "TCP" .protocol)) -}}
+    {{- end -}}
+    {{- $item := dict "ports" $ports -}}
+    {{- $peers := list -}}
+    {{- if $rule.cidrs -}}
+    {{- range $rule.cidrs -}}
+    {{- $peers = append $peers (dict "ipBlock" (dict "cidr" .)) -}}
+    {{- end -}}
+    {{- else -}}
+    {{- $peer := dict -}}
+    {{- if $rule.pods -}}
+    {{- $_ := set $peer "podSelector" (dict "matchLabels" $rule.pods) -}}
+    {{- else -}}
+    {{- $_ := set $peer "podSelector" (dict) -}}
+    {{- end -}}
+    {{- if $rule.namespaces -}}
+    {{- $_ := set $peer "namespaceSelector" (dict "matchLabels" $rule.namespaces) -}}
+    {{- end -}}
+    {{- $peers = append $peers $peer -}}
+    {{- end -}}
+    {{- if $peers -}}
+    {{- $_ := set $item "to" $peers -}}
+    {{- end -}}
+    {{- $egressRules = append $egressRules $item -}}
+    {{- end -}}
+    {{- end -}}
+    {{- if empty $egressRules }}
+    []
+    {{- else }}
+    {{- toYaml $egressRules | nindent 4 }}
+    {{- end }}
+{{- end }}

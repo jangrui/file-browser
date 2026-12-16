@@ -1,0 +1,49 @@
+data_dir: /state
+server:
+  http:
+    listen: ":8080"
+    base_url: https://files.example.com
+    cookie_secure: "true"
+    trusted_proxies: ["10.0.0.0/8"]
+    read_timeout: 60s
+    shutdown_wait: 30s
+sftp:
+  enabled: false
+  listen: ":2022"
+webdav:
+  enabled: false
+  prefix: /dav
+db:
+  driver: sqlite
+  dsn: /state/filebrowser.db
+  max_open_conns: 20
+  max_idle_conns: 5
+  log_sql: false
+storage:
+  name: primary
+  root: /data
+  home_template: home/{username}
+  group_template: groups/{group}
+  public_path: public
+  dataset_path: datasets
+upload:
+  max_file_size: 1TB
+  max_text_size: 50MB
+  chunk_size: 16MB
+  temp_dir: /uploads
+  max_zip_files: 100000
+  max_tree_items: 5000
+fs:
+  umask: "0027"
+  chown: auto
+  strict_names: true
+  default_uid: 0
+  default_gid: 0
+auth:
+  session_ttl: 24h
+  cookie_name: fb_token
+branding:
+  name: FileBrowser
+log:
+  level: info
+  format: json

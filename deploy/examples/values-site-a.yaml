@@ -1,0 +1,31 @@
+fullnameOverride: filebrowser-site-a
+replicaCount: 2
+ingress:
+  host: files-a.example.com
+  tls:
+    enabled: true
+    secretName: filebrowser-site-a-tls
+config:
+  server:
+    http:
+      base_url: https://files-a.example.com
+persistence:
+  state:
+    type: nfs
+    nfs:
+      server: 192.0.2.10
+      path: /export/filebrowser/state
+  files:
+    type: nfs
+    size: 2Ti
+    nfs:
+      server: 192.0.2.10
+      path: /export/files
+  temp:
+    type: nfs
+    size: 200Gi
+    nfs:
+      server: 192.0.2.10
+      path: /export/filebrowser/uploads
+secrets:
+  existingSecret: filebrowser-site-a-secrets

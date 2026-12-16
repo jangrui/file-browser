@@ -1,0 +1,211 @@
+replicaCount: 2
+
+# 镜像由 GitHub Actions 构建推送到 GHCR；部署时建议固定为 sha-xxxxxxx 或版本号标签
+image:
+  repository: file-browser
+  tag: local
+  pullPolicy: IfNotPresent
+# 私有镜像仓库需要创建并引用镜像拉取 Secret，例如 [{name: registry-pull}]
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podSecurityContext:
+  runAsUser: 0
+  runAsGroup: 0
+  fsGroup: 0
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    add:
+      - CHOWN
+
+service:
+  type: ClusterIP
+  port: 8080
+  targetPort: 8080
+  labels: {}
+  annotations: {}
+sftp:
+  service:
+    enabled: true
+    type: ClusterIP
+    port: 2022
+    targetPort: 2022
+    nodePort: null
+    labels: {}
+    annotations: {}
+    loadBalancerSourceRanges: []
+
+networkPolicy:
+  enabled: false
+  ingress:
+    http: []
+    sftp: []
+  egress:
+    dns:
+      enabled: false
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+      namespaces: []
+      pods: []
+      cidrs: []
+    postgres:
+      enabled: false
+      ports:
+        - port: 5432
+          protocol: TCP
+      namespaces: []
+      pods: []
+      cidrs: []
+    oidc:
+      enabled: false
+      ports:
+        - port: 443
+          protocol: TCP
+      namespaces: []
+      pods: []
+      cidrs: []
+    extra: []
+
+ingress:
+  enabled: true
+  className: nginx
+  host: files.example.com
+  path: /
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20g"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+  tls:
+    enabled: true
+    secretName: filebrowser-tls
+
+persistence:
+  state:
+    type: pvc
+    existingClaim: ""
+    size: 10Gi
+    storageClass: ""
+    accessModes: [ReadWriteMany]
+    nfs:
+      server: ""
+      path: ""
+      mountOptions: ["nfsvers=4.1", "hard", "timeo=600", "retrans=2"]
+  files:
+    type: pvc
+    existingClaim: ""
+    size: 100Gi
+    storageClass: ""
+    accessModes: [ReadWriteMany]
+    nfs:
+      server: ""
+      path: ""
+      mountOptions: ["nfsvers=4.1", "hard", "timeo=600", "retrans=2"]
+  temp:
+    type: pvc
+    existingClaim: ""
+    size: 50Gi
+    storageClass: ""
+    accessModes: [ReadWriteMany]
+    nfs:
+      server: ""
+      path: ""
+      mountOptions: ["nfsvers=4.1", "hard", "timeo=600", "retrans=2"]
+
+config:
+  data_dir: /state
+  server:
+    http:
+      listen: ":8080"
+      base_url: https://files.example.com
+      cookie_secure: "true"
+      trusted_proxies: ["10.0.0.0/8"]
+      read_timeout: 60s
+      shutdown_wait: 30s
+  sftp:
+    enabled: false
+    listen: ":2022"
+  webdav:
+    enabled: false
+    prefix: /dav
+  db:
+    driver: postgres
+    dsn: ""
+    max_open_conns: 20
+    max_idle_conns: 5
+    log_sql: false
+  storage:
+    name: primary
+    root: /data
+    home_template: home/{username}
+    group_template: groups/{group}
+    public_path: public
+    dataset_path: datasets
+  upload:
+    max_file_size: 20GB
+    max_text_size: 50MB
+    chunk_size: 16MB
+    temp_dir: /uploads
+    max_zip_files: 100000
+    max_tree_items: 5000
+  fs:
+    umask: "0027"
+    chown: auto
+    strict_names: true
+    default_uid: 0
+    default_gid: 0
+  auth:
+    session_ttl: 24h
+    cookie_name: fb_token
+  branding:
+    name: FileBrowser
+  log:
+    level: info
+    format: json
+
+env:
+  FB_DATA_DIR: /state
+  FB_STORAGE_ROOT: /data
+  FB_UPLOAD_TEMP_DIR: /uploads
+  FB_DB_DRIVER: postgres
+
+secrets:
+  create: false
+  existingSecret: ""
+  values:
+    FB_DB_DSN: ""
+    FB_SECURITY_MASTER_KEY: ""
+    FB_ADMIN_USERNAME: admin
+    FB_ADMIN_PASSWORD: ""
+
+# /readyz 仅确认进程已开始提供 HTTP 服务，适合 liveness。
+livenessProbe:
+  httpGet:
+    path: /readyz
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+# /healthz 检查数据库和 audit 健康，适合 readiness。
+readinessProbe:
+  httpGet:
+    path: /healthz
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+resources: {}
+terminationGracePeriodSeconds: 45
+nodeSelector: {}
+tolerations: []
+affinity: {}
