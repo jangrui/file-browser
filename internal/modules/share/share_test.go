@@ -788,3 +788,74 @@ func TestGroupDelegateCanManageGroupLink(t *testing.T) {
 }
 
 var _ = time.Second
+
+func TestUpdateLinkExplicitlyDisablesEmailOTP(t *testing.T) {
+	f := newFixture(t)
+	if err := f.app.Settings.Set(context.Background(), "events.smtp", map[string]any{
+		"host": "127.0.0.1", "port": 2525, "from": "noreply@example.com",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	file := homePath(f.member, "otp.txt")
+	writeFile(t, f.app, f.member, file, "otp")
+	token, link := createLink(t, f, f.member, map[string]any{
+		"path": file, "mode": "read_only", "require_otp": true, "emails": []string{"member@example.com"},
+	})
+	endpoint := "/api/v1/shares/" + link["id"].(string)
+	for _, tc := range []struct {
+		body map[string]any
+		want bool
+	}{
+		{map[string]any{"max_downloads": 5}, true},
+		{map[string]any{"require_otp": false}, false},
+	} {
+		rec := request(t, f.app, f.member, http.MethodPut, endpoint, tc.body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("update status = %d", rec.Code)
+		}
+		var updated share.Link
+		if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+			t.Fatal(err)
+		}
+		if updated.RequireOTP != tc.want || updated.Emails != "member@example.com" {
+			t.Fatalf("require_otp = %v, want %v with email retained", updated.RequireOTP, tc.want)
+		}
+	}
+	download := publicRequest(t, f.app, http.MethodGet, "/api/v1/s/"+token+"/download", nil, nil)
+	if download.Code != http.StatusOK || download.Body.String() != "otp" {
+		t.Fatalf("download after disabling OTP: status = %d", download.Code)
+	}
+}
+
+func TestPublicDirectoryDownloadRefundsArchiveFailure(t *testing.T) {
+	f := newFixture(t)
+	f.app.Cfg.Upload.MaxZipFiles = 1
+	dir := homePath(f.member, "refund")
+	writeFile(t, f.app, f.member, dir+"/first.txt", "first")
+	writeFile(t, f.app, f.member, dir+"/second.txt", "second")
+	token, link := createLink(t, f, f.member, map[string]any{
+		"path": dir, "mode": "read_only", "max_downloads": 1,
+	})
+	endpoint := "/api/v1/s/" + token + "/download"
+	publicRequest(t, f.app, http.MethodGet, endpoint, nil, nil)
+	var stored share.Link
+	if err := f.app.DB.First(&stored, "id = ?", link["id"]).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.Downloads != 0 {
+		t.Fatalf("failed archive used %d downloads", stored.Downloads)
+	}
+	f.app.Cfg.Upload.MaxZipFiles = 2
+	retry := publicRequest(t, f.app, http.MethodGet, endpoint, nil, nil)
+	if retry.Code != http.StatusOK {
+		t.Fatalf("retry status = %d", retry.Code)
+	}
+	archive, err := zip.NewReader(bytes.NewReader(retry.Body.Bytes()), int64(retry.Body.Len()))
+	if err != nil || len(archive.File) != 3 {
+		t.Fatalf("retry did not return the complete archive: %v", err)
+	}
+	exhausted := publicRequest(t, f.app, http.MethodGet, endpoint, nil, nil)
+	if exhausted.Code != http.StatusGone {
+		t.Fatalf("success should consume the allowance, got %d", exhausted.Code)
+	}
+}

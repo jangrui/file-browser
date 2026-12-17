@@ -28,6 +28,7 @@ type archiveEntry struct {
 	name   string
 	source string
 	size   int64
+	isDir  bool
 }
 
 type extractLimits struct {
@@ -119,7 +120,11 @@ func archiveFormat(dest string, requested string) string {
 }
 
 func archiveRootName(source string) string {
-	return strings.TrimSuffix(path.Base(source), path.Ext(source))
+	base := path.Base(source)
+	if root := strings.TrimSuffix(base, path.Ext(base)); root != "" {
+		return root
+	}
+	return base
 }
 
 func archiveRel(root, p string, isDir bool) (string, error) {
@@ -140,7 +145,7 @@ func archiveRel(root, p string, isDir bool) (string, error) {
 	return rel, nil
 }
 
-// runCompress 先用 UserFS.Walk 统计真实文件数，再流式读取并写入 VFS。
+// runCompress 先用 UserFS.Walk 收集归档条目，再流式读取文件并写入 VFS。
 func (m *Module) runCompress(ctx context.Context, ufs vfs.UserFS, req *CreateRequest, opts taskOptions, task *Task) error {
 	format := archiveFormat(req.Dest, opts.ArchiveFormat)
 	var files []archiveEntry
@@ -157,18 +162,18 @@ func (m *Module) runCompress(ctx context.Context, ufs vfs.UserFS, req *CreateReq
 			if relErr != nil {
 				return relErr
 			}
-			if fi.IsDir || fi.IsSymlink {
+			if fi.IsSymlink {
 				return nil
 			}
-			files = append(files, archiveEntry{name: root + "/" + rel, source: p, size: fi.Size})
+			if len(files) >= defaultMaxFiles {
+				return errs.TooLarge("压缩条目数超过上限")
+			}
+			files = append(files, archiveEntry{name: path.Join(root, rel), source: p, size: fi.Size, isDir: fi.IsDir})
 			return nil
 		})
 		if walkErr != nil {
 			return walkErr
 		}
-	}
-	if len(files) > defaultMaxFiles {
-		return errs.TooLarge("压缩文件数超过上限")
 	}
 	m.setTotal(ctx, task, int64(len(files))+1)
 	if info, err := ufs.Stat(ctx, req.Dest); err == nil && info.IsDir {
@@ -226,6 +231,14 @@ func writeArchive(ctx context.Context, out io.Writer, format string, ufs vfs.Use
 }
 
 func addZipEntry(ctx context.Context, zw *zip.Writer, ufs vfs.UserFS, file archiveEntry, task *Task, advance func(context.Context, *Task) error) error {
+	if file.isDir {
+		hdr := &zip.FileHeader{Name: file.name + "/", Method: zip.Store}
+		hdr.SetMode(fs.ModeDir | 0o750)
+		if _, err := zw.CreateHeader(hdr); err != nil {
+			return errs.Internal(err)
+		}
+		return advance(ctx, task)
+	}
 	src, err := ufs.Open(ctx, file.source)
 	if err != nil {
 		return err
@@ -243,6 +256,13 @@ func addZipEntry(ctx context.Context, zw *zip.Writer, ufs vfs.UserFS, file archi
 }
 
 func addTarEntry(ctx context.Context, tw *tar.Writer, ufs vfs.UserFS, file archiveEntry, task *Task, advance func(context.Context, *Task) error) error {
+	if file.isDir {
+		hdr := &tar.Header{Name: file.name + "/", Mode: 0o750, Typeflag: tar.TypeDir, Format: tar.FormatPAX}
+		if err := tw.WriteHeader(hdr); err != nil {
+			return errs.Internal(err)
+		}
+		return advance(ctx, task)
+	}
 	src, err := ufs.Open(ctx, file.source)
 	if err != nil {
 		return err

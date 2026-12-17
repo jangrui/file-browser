@@ -393,3 +393,55 @@ func TestExtractLimitsOnlyTighten(t *testing.T) {
 		t.Fatalf("ZIP 预扫描应拒绝超过条目上限的归档: %v", err)
 	}
 }
+
+func TestCompressPreservesEmptyDirectories(t *testing.T) {
+	app := newTaskApp(t)
+	user, identity := createTestUser(t, app, "archiver", "user")
+	if err := New().Init(app); err != nil {
+		t.Fatal(err)
+	}
+	ufs := mustUserFS(t, app, user)
+	home := mountPath(t, app, user, store.MountHome)
+	ctx := context.Background()
+	source := path.Join(home, "source")
+	emptyRoot := path.Join(home, "empty-root")
+	for _, dirname := range []string{path.Join(source, "nested", "empty"), emptyRoot} {
+		if err := ufs.MkdirAll(ctx, dirname); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeFile(t, ufs, path.Join(source, "file.txt"), "payload"); err != nil {
+		t.Fatal(err)
+	}
+	server := newTestServer(app)
+	defer server.Close()
+	runTask := func(t *testing.T, body string) {
+		t.Helper()
+		resp, out := jsonRequest(t, app, server, identity, http.MethodPost, "/api/v1/tasks", body)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("start task: status = %d, body = %s", resp.StatusCode, jsonBody(out))
+		}
+		task := waitStatus(t, app, out["id"].(string), StatusCompleted)
+		if task.Progress != task.Total {
+			t.Fatalf("progress = %d/%d", task.Progress, task.Total)
+		}
+	}
+	for _, format := range []string{"zip", "tar", "tar.gz"} {
+		t.Run(format, func(t *testing.T) {
+			archive := path.Join(home, "archive."+format)
+			extracted := path.Join(home, "extracted-"+format)
+			runTask(t, fmt.Sprintf(`{"type":"compress","sources":[%q,%q],"dest":%q}`, source, emptyRoot, archive))
+			runTask(t, fmt.Sprintf(`{"type":"extract","sources":[%q],"dest":%q}`, archive, extracted))
+			for _, dirname := range []string{"source/nested/empty", "empty-root"} {
+				info, err := ufs.Stat(ctx, path.Join(extracted, dirname))
+				if err != nil || !info.IsDir {
+					t.Fatalf("missing empty directory %q: %v", dirname, err)
+				}
+			}
+			if got := content(t, ufs, path.Join(extracted, "source", "file.txt")); got != "payload" {
+				t.Fatalf("file contents = %q", got)
+			}
+		})
+	}
+}

@@ -4,7 +4,8 @@ server:
     listen: ":8080"
     base_url: https://files.example.com
     cookie_secure: "true"
-    trusted_proxies: ["10.0.0.0/8"]
+    # 使用反向代理时，仅填入 File Browser 实际看到的代理源 IP 或专用 CIDR。
+    trusted_proxies: []
     read_timeout: 60s
     shutdown_wait: 30s
 sftp:

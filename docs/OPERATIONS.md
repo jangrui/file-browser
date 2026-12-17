@@ -56,7 +56,7 @@ Helm 网络策略默认关闭。启用后，入站规则按命名空间、Pod �
 
 - 将 `FB_BASE_URL` 或 `server.http.base_url` 设置为实际外部地址。
 - 在 HTTPS 反向代理后，将 Cookie 安全策略设置为 `auto` 或 `true`。
-- 配置 `trusted_proxies` 时只填写可信代理的 CIDR，避免客户端伪造 `X-Forwarded-For`。
+- Compose 示例与 Helm Chart 的 `trusted_proxies` 默认为空，此时按直连地址识别客户端。经反向代理部署时，仅配置服务实际看到的代理源 IP 或代理专用 CIDR，并核验访问控制、限流和审计使用的客户端 IP。配置入口见[部署说明](../deploy/README.md#网络策略)。
 - 仅在隔离测试环境使用私网 HTTP 开关。正式部署始终使用 HTTPS。
 
 ## OIDC 单点登录

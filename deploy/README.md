@@ -40,4 +40,6 @@ helm upgrade --install filebrowser deploy/helm/filebrowser \
 
 ## 网络策略
 
+Compose 示例和 Helm Chart 默认不信任任何反向代理。需要识别转发的客户端 IP 时，在 Compose 挂载的 `config.yml` 中设置 `server.http.trusted_proxies`，或通过 Helm 的 `-f` 参数加载部署专用 values 文件并设置 `config.server.http.trusted_proxies`。仅填写 File Browser 实际看到的代理源 IP 或代理专用网段。使用代理的已有部署升级时，应核对覆盖值及依赖客户端 IP 的访问规则。
+
 `networkPolicy.enabled` 默认关闭。启用后，入站规则按 `networkPolicy.ingress.http` 和 `networkPolicy.ingress.sftp` 中的 `namespaces`、`pods` 或 `cidrs` 配置，`cidrs` 不能与 selector 混用。出站规则按 `networkPolicy.egress` 显式放行 DNS、PostgreSQL、OIDC 或 `extra` 目标。空规则默认拒绝，配置前请确认所有依赖都已加入白名单。

@@ -639,3 +639,77 @@ func assertMode(t *testing.T, got fs.FileMode, perm fs.FileMode, setgid bool) {
 		t.Fatalf("setgid=%v want=%v mode=%v", got&fs.ModeSetgid != 0, setgid, got)
 	}
 }
+
+type partialDeleteBackend struct {
+	vfs.Backend
+	root      string
+	failPath  string
+	deleteErr error
+}
+
+func (b *partialDeleteBackend) Capabilities() vfs.Caps {
+	return vfs.Caps{}
+}
+
+func (b *partialDeleteBackend) PublishNoReplace(_ context.Context, from, to string) error {
+	from = filepath.Join(b.root, from)
+	if err := os.Link(from, filepath.Join(b.root, to)); err != nil {
+		return err
+	}
+	return os.Remove(from)
+}
+
+func (b *partialDeleteBackend) RemoveAll(ctx context.Context, name string) error {
+	if name != b.failPath {
+		return b.Backend.RemoveAll(ctx, name)
+	}
+	if err := b.Backend.Remove(ctx, name+"/first.txt"); err != nil {
+		return err
+	}
+	return b.deleteErr
+}
+
+func TestRenamePreservesCompleteCopyAfterPartialSourceDelete(t *testing.T) {
+	app := coretest.New(t)
+	ctx := context.Background()
+	user := createUser(t, app, "rename")
+	storage, err := app.Store.PrimaryStorage(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := app.VFS.Backend(ctx, storage.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.MkdirAll(ctx, "rename-test"); err != nil {
+		t.Fatal(err)
+	}
+	backend := &partialDeleteBackend{
+		Backend: raw, root: app.Cfg.Storage.Root, failPath: "rename-test/source", deleteErr: errors.New("injected partial source deletion"),
+	}
+	app.VFS.AddMountResolver("rename-test", func(context.Context, *vfs.Principal) ([]vfs.MountView, error) {
+		return []vfs.MountView{{Key: "rename-test", Kind: store.MountCustom, Root: ".", Backend: backend}}, nil
+	})
+	ufs := app.VFS.For(ctx, vfs.NewPrincipal(user, nil), vfs.ReqMeta{Protocol: vfs.ProtoHTTP})
+	const source = "/rename-test/rename-test/source"
+	const target = "/rename-test/rename-test/target"
+	writeText(t, ufs, source+"/first.txt", "first")
+	writeText(t, ufs, source+"/nested/second.txt", "second")
+
+	err = ufs.Rename(ctx, source, target)
+	if !errors.Is(err, backend.deleteErr) {
+		t.Fatalf("rename error = %v, want injected delete error", err)
+	}
+	if _, err := ufs.Stat(ctx, source+"/first.txt"); !errs.IsCode(err, errs.CodeNotFound) {
+		t.Fatalf("first source file should have been deleted, got %v", err)
+	}
+	readAndClose(t, ufs, source+"/nested/second.txt", "second")
+	readAndClose(t, ufs, target+"/first.txt", "first")
+	readAndClose(t, ufs, target+"/nested/second.txt", "second")
+	if response := errs.As(err); !strings.Contains(response.Message, source) || !strings.Contains(response.Message, target) {
+		t.Fatalf("rename error should identify both paths, got %q", response.Message)
+	}
+	if err := ufs.Rename(ctx, source, target); !errs.IsCode(err, errs.CodeAlreadyExists) {
+		t.Fatalf("retry should preserve the completed destination, got %v", err)
+	}
+}

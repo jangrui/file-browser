@@ -24,11 +24,12 @@ import (
 
 // 缩略图输入与输出限制。
 const (
-	minSize      = 16
-	maxSize      = 512
-	defaultSize  = 160
-	maxFileBytes = 32 << 20
-	maxPixels    = 40 << 20
+	minSize              = 16
+	maxSize              = 512
+	defaultSize          = 160
+	maxFileBytes         = 32 << 20
+	maxPixels            = 40 << 20
+	maxConcurrentDecodes = 2
 )
 
 type config struct {
@@ -64,11 +65,14 @@ var formats = map[string]format{
 
 // Module 是缩略图功能模块。
 type Module struct {
-	cfg config
+	cfg         config
+	decodeSlots chan struct{}
 }
 
 // New 创建缩略图模块。
-func New() core.Module { return &Module{cfg: defaultConfig} }
+func New() core.Module {
+	return &Module{cfg: defaultConfig, decodeSlots: make(chan struct{}, maxConcurrentDecodes)}
+}
 
 // Name 返回模块名。
 func (m *Module) Name() string { return "thumb" }
@@ -132,40 +136,11 @@ func (m *Module) handle(w http.ResponseWriter, r *http.Request, app *core.App) e
 	if info.Size <= 0 || info.Size > m.cfg.MaxFileBytes {
 		return errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "源图片过大或为空")
 	}
-	rc, err := ufs.Open(r.Context(), p)
+	out, err := m.render(f, info.Size, size, func() (io.ReadCloser, error) {
+		return ufs.Open(r.Context(), p)
+	})
 	if err != nil {
 		return err
-	}
-	defer func() { _ = rc.Close() }()
-
-	source := io.LimitReader(rc, m.cfg.MaxFileBytes+1)
-	buf := bytes.NewBuffer(make([]byte, 0, min(info.Size, 1<<20)))
-	if _, err := io.Copy(buf, source); err != nil {
-		return err
-	}
-	if int64(buf.Len()) > m.cfg.MaxFileBytes {
-		return errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "源图片过大")
-	}
-	raw := buf.Bytes()
-	cfg, err := f.decodeConfig(bytes.NewReader(raw))
-	if err != nil {
-		return errs.BadRequest("图片解码失败：%v", err)
-	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > m.cfg.MaxPixels {
-		return errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "图片像素数过多")
-	}
-	img, err := f.decode(bytes.NewReader(raw))
-	if err != nil {
-		return errs.BadRequest("图片解码失败：%v", err)
-	}
-	bounds := img.Bounds()
-	if bounds.Dx() <= 0 || bounds.Dy() <= 0 || int64(bounds.Dx())*int64(bounds.Dy()) > m.cfg.MaxPixels {
-		return errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "图片像素数过多")
-	}
-	thumb := fit(img, size)
-	out := bytes.NewBuffer(make([]byte, 0, 32<<10))
-	if err := encode(out, thumb, f.output); err != nil {
-		return errs.Internal(err)
 	}
 
 	h := w.Header()
@@ -181,6 +156,54 @@ func (m *Module) handle(w http.ResponseWriter, r *http.Request, app *core.App) e
 		return errs.Internal(err)
 	}
 	return nil
+}
+
+// render 限制图片读取、解码和缩放期间的内存占用，饱和时立即拒绝新请求。
+func (m *Module) render(f format, sourceSize int64, size int, open func() (io.ReadCloser, error)) (*bytes.Buffer, error) {
+	select {
+	case m.decodeSlots <- struct{}{}:
+		defer func() { <-m.decodeSlots }()
+	default:
+		return nil, errs.New(http.StatusServiceUnavailable, errs.CodeUnavailable, "缩略图生成繁忙，请稍后重试")
+	}
+
+	rc, err := open()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rc.Close() }()
+
+	source := io.LimitReader(rc, m.cfg.MaxFileBytes+1)
+	buf := bytes.NewBuffer(make([]byte, 0, min(sourceSize, 1<<20)))
+	if _, err := io.Copy(buf, source); err != nil {
+		return nil, err
+	}
+	if int64(buf.Len()) > m.cfg.MaxFileBytes {
+		return nil, errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "源图片过大")
+	}
+	raw := buf.Bytes()
+	cfg, err := f.decodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, errs.BadRequest("图片解码失败：%v", err)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > m.cfg.MaxPixels {
+		return nil, errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "图片像素数过多")
+	}
+	img, err := f.decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, errs.BadRequest("图片解码失败：%v", err)
+	}
+	bounds := img.Bounds()
+	if bounds.Dx() <= 0 || bounds.Dy() <= 0 || int64(bounds.Dx())*int64(bounds.Dy()) > m.cfg.MaxPixels {
+		return nil, errs.New(http.StatusRequestEntityTooLarge, errs.CodeTooLarge, "图片像素数过多")
+	}
+	thumb := fit(img, size)
+	out := bytes.NewBuffer(make([]byte, 0, 32<<10))
+	if err := encode(out, thumb, f.output); err != nil {
+		return nil, errs.Internal(err)
+	}
+
+	return out, nil
 }
 
 func parseSize(raw string, limit int) (int, error) {
