@@ -4,6 +4,7 @@ data
 bin
 output
 web/node_modules
+web/dist
 deploy/runtime
 deploy/.env
 *.log
