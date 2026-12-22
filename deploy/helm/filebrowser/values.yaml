@@ -131,7 +131,8 @@ config:
       listen: ":8080"
       base_url: https://files.example.com
       cookie_secure: "true"
-      trusted_proxies: ["10.0.0.0/8"]
+      # 在部署专用 values 文件中，仅填入实际代理源 IP 或专用 CIDR。
+      trusted_proxies: []
       read_timeout: 60s
       shutdown_wait: 30s
   sftp:

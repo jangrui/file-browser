@@ -393,11 +393,13 @@ func (m *Module) finalizeUpload(ctx context.Context, key string, ev bus.Event) e
 		return err
 	}
 	if ev.Status == bus.StatusFailed {
-		for _, s := range subjects {
-			if err := tx.Model(&Usage{}).
-				Where(clause.Eq{Column: clause.Column{Name: "key"}, Value: s.SubjectKey}).
-				Update("stale", true).Error; err != nil {
-				return err
+		if uncommitted, _ := ev.Extra["uncommitted"].(bool); !uncommitted {
+			for _, s := range subjects {
+				if err := tx.Model(&Usage{}).
+					Where(clause.Eq{Column: clause.Column{Name: "key"}, Value: s.SubjectKey}).
+					Update("stale", true).Error; err != nil {
+					return err
+				}
 			}
 		}
 	} else {

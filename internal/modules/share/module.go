@@ -302,7 +302,7 @@ type linkRequest struct {
 	MaxDownloads   int64    `json:"max_downloads"`
 	IPRules        string   `json:"ip_rules,omitempty"`
 	Emails         []string `json:"emails,omitempty"`
-	RequireOTP     bool     `json:"require_otp"`
+	RequireOTP     *bool    `json:"require_otp"`
 	ClearPassword  bool     `json:"clear_password,omitempty"`
 	ClearExpires   bool     `json:"clear_expires,omitempty"`
 	ClearDownloads bool     `json:"clear_downloads,omitempty"`
@@ -395,11 +395,12 @@ func (m *Module) create(w http.ResponseWriter, r *http.Request) {
 		}
 		emails = append(emails, email)
 	}
-	if req.RequireOTP && len(emails) == 0 {
+	requireOTP := req.RequireOTP != nil && *req.RequireOTP
+	if requireOTP && len(emails) == 0 {
 		httpx.Error(w, r, errs.BadRequest("启用邮箱验证码时必须配置邮箱白名单"))
 		return
 	}
-	if req.RequireOTP {
+	if requireOTP {
 		if _, _, err := m.smtpConfig(); err != nil {
 			httpx.Error(w, r, err)
 			return
@@ -471,7 +472,7 @@ func (m *Module) create(w http.ResponseWriter, r *http.Request) {
 	link := &Link{
 		ID: newID(), TokenHash: hash(token), TokenEncrypted: tokenEncrypted, OwnerID: id.User.ID, OwnerUsername: id.User.Username,
 		Path: p, Name: info.Name, Mode: mode, ExpiresAt: expires, MaxDownloads: req.MaxDownloads,
-		IPRules: strings.TrimSpace(req.IPRules), Emails: strings.Join(emails, ","), RequireOTP: req.RequireOTP,
+		IPRules: strings.TrimSpace(req.IPRules), Emails: strings.Join(emails, ","), RequireOTP: requireOTP,
 	}
 	if req.Password != "" {
 		link.PasswordHash, err = auth.HashPassword(req.Password)
@@ -670,8 +671,8 @@ func (m *Module) update(w http.ResponseWriter, r *http.Request) {
 		fields["emails"] = strings.Join(emails, ",")
 	}
 	nextRequireOTP := link.RequireOTP
-	if req.RequireOTP {
-		nextRequireOTP = true
+	if req.RequireOTP != nil {
+		nextRequireOTP = *req.RequireOTP
 	}
 	if req.ClearEmails {
 		nextRequireOTP = false
@@ -1323,6 +1324,7 @@ func (m *Module) publicDownload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := m.downloadArchive(w, r, link, ufs, p); err != nil {
+			m.releaseDownload(r.Context(), link.ID)
 			// 响应已经可能写出部分 ZIP 数据，不再追加 JSON；连接关闭由 net/http 处理。
 			return
 		}

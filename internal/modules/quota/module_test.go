@@ -516,3 +516,146 @@ func TestQuotaIncludesDisplayName(t *testing.T) {
 		t.Fatalf("管理端配额列表中缺少测试用户组: %+v", adminResp.Items)
 	}
 }
+
+func TestQuotaRecoversAfterMissedUploadSettlement(t *testing.T) {
+	f := newQuotaFixture(t, 5, 0, 0, 0)
+	ctx := context.Background()
+	fsys := quotaUserFS(t, f)
+	home := "/home/" + f.user.Username
+	file := home + "/published.bin"
+	writer, err := fsys.Create(ctx, file, vfs.CreateOptions{Size: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Abort()
+	if _, err := writer.Write([]byte("data")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Hold the quota lease across the upload event, so settlement misses it.
+	lease, ok, err := f.app.Locker.TryLock(ctx, "quota.write", time.Minute)
+	if err != nil || !ok {
+		t.Fatalf("acquiring quota lease: ok=%v err=%v", ok, err)
+	}
+	defer lease.Unlock(ctx)
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Bus.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Unlock(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := f.module.Rescan(ctx); !errs.IsCode(err, errs.CodeConflict) {
+		t.Fatalf("active reservation should block rescan, got %v", err)
+	}
+	expired := f.app.DB.Model(&Reservation{}).Where("user_id = ?", f.user.ID).
+		Update("expires_at", time.Now().UTC().Add(-time.Minute))
+	if expired.Error != nil || expired.RowsAffected != 1 {
+		t.Fatalf("expected one outstanding reservation: rows=%d err=%v", expired.RowsAffected, expired.Error)
+	}
+	if next, err := fsys.Create(ctx, home+"/more.bin", vfs.CreateOptions{Size: 1}); !errs.IsCode(err, "quota_stale") {
+		if next != nil {
+			_ = next.Abort()
+		}
+		t.Fatalf("expired reservation should block writes until rescan, got %v", err)
+	}
+	if err := f.module.Rescan(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var usage Usage
+	if err := f.app.DB.First(&usage, "key = ?", userKey(f.user.ID)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if usage.Stale || usage.Bytes != 4 || usage.Files != 1 {
+		t.Fatalf("rescan should account for the published file: %+v", usage)
+	}
+	if next, err := fsys.Create(ctx, home+"/too-large.bin", vfs.CreateOptions{Size: 2}); !errs.IsCode(err, errs.CodeQuotaExceeded) {
+		if next != nil {
+			_ = next.Abort()
+		}
+		t.Fatalf("recovered quota should reject overflow, got %v", err)
+	}
+	allowed, err := fsys.Create(ctx, home+"/fits.bin", vfs.CreateOptions{Size: 1})
+	if err != nil {
+		t.Fatalf("recovered quota should allow the remaining byte: %v", err)
+	}
+	defer allowed.Abort()
+	if _, err := allowed.Write([]byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := allowed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Bus.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.DB.First(&usage, "key = ?", userKey(f.user.ID)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if usage.Stale || usage.Bytes != 5 || usage.Files != 2 {
+		t.Fatalf("normal settlement should resume after recovery: %+v", usage)
+	}
+}
+
+func TestQuotaAbortReleasesReservationWithoutStaling(t *testing.T) {
+	f := newQuotaFixture(t, 10, 0, 0, 0)
+	ctx := context.Background()
+	fsys := quotaUserFS(t, f)
+	home := "/home/" + f.user.Username
+
+	// Unknown-size upload reserves all remaining quota (10 bytes), then exceeds it.
+	writer, err := fsys.Create(ctx, home+"/over.bin", vfs.CreateOptions{Size: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write(bytes.Repeat([]byte("a"), 11)); !errs.IsCode(err, errs.CodeQuotaExceeded) {
+		_ = writer.Abort()
+		t.Fatalf("expected quota_exceeded on overflow write, got %v", err)
+	}
+	if err := writer.Abort(); err != nil {
+		t.Fatalf("abort failed: %v", err)
+	}
+	if err := f.app.Bus.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var reservations int64
+	if err := f.app.DB.Model(&Reservation{}).Where("user_id = ?", f.user.ID).Count(&reservations).Error; err != nil {
+		t.Fatal(err)
+	}
+	if reservations != 0 {
+		t.Fatalf("aborted upload leaked %d reservation(s)", reservations)
+	}
+	var usage Usage
+	if err := f.app.DB.First(&usage, "key = ?", userKey(f.user.ID)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if usage.Stale || usage.Bytes != 0 || usage.Files != 0 {
+		t.Fatalf("cleanly aborted upload should keep usage fresh and unchanged: %+v", usage)
+	}
+
+	// Subsequent upload fitting within the quota must succeed immediately.
+	fit, err := fsys.Create(ctx, home+"/fit.bin", vfs.CreateOptions{Size: 10})
+	if err != nil {
+		t.Fatalf("upload fitting remaining quota failed after abort: %v", err)
+	}
+	if _, err := fit.Write(bytes.Repeat([]byte("b"), 10)); err != nil {
+		_ = fit.Abort()
+		t.Fatal(err)
+	}
+	if err := fit.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.Bus.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.app.DB.First(&usage, "key = ?", userKey(f.user.ID)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if usage.Stale || usage.Bytes != 10 || usage.Files != 1 {
+		t.Fatalf("unexpected usage after fit upload: %+v", usage)
+	}
+}

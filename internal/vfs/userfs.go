@@ -813,7 +813,22 @@ func (w *writer) Abort() error {
 	} else {
 		_ = w.w.Close()
 	}
-	return w.cleanup()
+	err := w.cleanup()
+	ev := w.u.event(bus.Upload, w.r, w.written.Load())
+	ev.Status = bus.StatusFailed
+	if first := w.firstError(); first != nil {
+		ev.Error = first.Error()
+	} else {
+		ev.Error = "上传已取消"
+	}
+	ev.Extra["overwrite"] = w.overwrite
+	ev.Extra["written"] = w.written.Load()
+	ev.Extra["aborted"] = true
+	// Only treat an abort as uncommitted when cleanup succeeded and the target
+	// was never overwritten in place, so quota can safely release its reservation.
+	ev.Extra["uncommitted"] = err == nil && (w.stagePath != "" || w.created)
+	w.u.publish(context.WithoutCancel(w.ctx), ev)
+	return err
 }
 
 func (w *writer) fail(err error, ev bus.Event) error {
@@ -1167,8 +1182,11 @@ func (u *userFS) Rename(ctx context.Context, from, to string) error {
 			return err
 		}
 		if err := sbe.RemoveAll(ctx, rf.BackendPath); err != nil {
-			tx.rollback(ctx)
-			return err
+			// RemoveAll 可能已删除部分源文件，目标副本此时是恢复所需的数据。
+			return errs.Internal(err).WithMessage(
+				"无法确认源路径 %q 已完全删除，源文件可能已部分删除。目标路径 %q 已完成复制并保留，可用于恢复。",
+				rf.VirtualPath, rt.VirtualPath,
+			)
 		}
 	}
 	done := u.event(bus.Rename, rf, info.Size)
