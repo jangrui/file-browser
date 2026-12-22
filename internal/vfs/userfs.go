@@ -813,7 +813,22 @@ func (w *writer) Abort() error {
 	} else {
 		_ = w.w.Close()
 	}
-	return w.cleanup()
+	err := w.cleanup()
+	ev := w.u.event(bus.Upload, w.r, w.written.Load())
+	ev.Status = bus.StatusFailed
+	if first := w.firstError(); first != nil {
+		ev.Error = first.Error()
+	} else {
+		ev.Error = "上传已取消"
+	}
+	ev.Extra["overwrite"] = w.overwrite
+	ev.Extra["written"] = w.written.Load()
+	ev.Extra["aborted"] = true
+	// Only treat an abort as uncommitted when cleanup succeeded and the target
+	// was never overwritten in place, so quota can safely release its reservation.
+	ev.Extra["uncommitted"] = err == nil && (w.stagePath != "" || w.created)
+	w.u.publish(context.WithoutCancel(w.ctx), ev)
+	return err
 }
 
 func (w *writer) fail(err error, ev bus.Event) error {
