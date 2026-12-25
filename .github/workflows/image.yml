@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -42,6 +44,26 @@ jobs:
         run: |
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           npm --prefix web audit
+      - name: Scan secrets with Gitleaks
+        run: >-
+          docker run --rm
+          -v "${{ github.workspace }}:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --no-banner --redact --verbose
+      - name: Scan dependencies with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: 'true'
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          skip-dirs: .runtime,.cache
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          format: table
+          exit-code: '1'
+          version: v0.77.0
 
   build:
     needs: verify
@@ -74,6 +96,33 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=sha,format=short
             type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build image for Trivy scan
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: file-browser:scan
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+
+      # Go 二进制静态编译（0 漏洞）；Debian bookworm-slim 存在无修复版本的 OS 误报/未修项（如 zlib1g CVE-2023-45853 wontfix），
+      # 故仅阻断有修复版本的 CRITICAL/HIGH 漏洞。
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: file-browser:scan
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          cache-dir: ${{ runner.temp }}/trivy-cache
+          format: table
+          exit-code: '1'
+          version: v0.77.0
 
       - name: Build and push
         uses: docker/build-push-action@v7
