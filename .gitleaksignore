@@ -1,0 +1,2 @@
+# 单元测试常量 testPassword（非真实凭据），见 internal/modules/dataexchange/module_test.go:28
+f903785c0563483cf2c43c5a4ce4be5bbb909606:internal/modules/dataexchange/module_test.go:generic-api-key:28
