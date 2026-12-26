@@ -33,6 +33,9 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: azure/setup-helm@v4
+      - name: Check whitespace errors
+        if: github.event_name == 'pull_request'
+        run: git diff --check "origin/${{ github.base_ref }}...HEAD"
       - name: Validate build and deployment
         run: |
           make web-build
