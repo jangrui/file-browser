@@ -1,0 +1,144 @@
+package probe_test
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"filebrowser/internal/modules/trash"
+)
+
+const (
+	settingsEP = "/api/v1/admin/trash/settings"
+	purgeEP    = "/api/v1/admin/trash/purge"
+)
+
+func (e *env) trashFile(name string) {
+	p := e.home(e.alice) + "/" + name
+	e.write(e.alice, p, name)
+	b, _ := json.Marshal(map[string]string{"path": p})
+	if err := e.fs(e.alice).Remove(e.t.Context(), p); err != nil {
+		e.t.Fatal(err, string(b))
+	}
+}
+
+func (e *env) age(name string, days int) {
+	if err := e.app.DB.Model(&trash.Entry{}).Where("name = ?", name).Update("deleted_at", time.Now().UTC().AddDate(0, 0, -days)).Error; err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) count(name string) int64 {
+	var n int64
+	e.app.DB.Model(&trash.Entry{}).Where("name = ?", name).Count(&n)
+	return n
+}
+
+func (e *env) setDays(tok string, days int) {
+	b, _ := json.Marshal(map[string]int{"retention_days": days})
+	if code, m := e.req("PUT", settingsEP, tok, string(b)); code >= 300 {
+		e.t.Fatal("put", code, m)
+	}
+}
+
+func TestP3Settings(t *testing.T) {
+	e := setup(t)
+	adm, usr := e.login("root"), e.login("alice")
+	code, m := e.req("GET", settingsEP, adm, "")
+	if code != 200 || m["retention_days"] != float64(0) {
+		t.Fatal("default", code, m)
+	}
+	e.setDays(adm, 7)
+	if _, m = e.req("GET", settingsEP, adm, ""); m["retention_days"] != float64(7) {
+		t.Fatal("persist", m)
+	}
+	code, m = e.req("PUT", settingsEP, adm, `{"retention_days":-1}`)
+	if code != 400 || !errShape(m) {
+		t.Fatal("negative", code, m)
+	}
+	for _, c := range [][3]string{{"GET", settingsEP, ""}, {"PUT", settingsEP, `{"retention_days":1}`}, {"POST", purgeEP, ""}} {
+		if code, m := e.req(c[0], c[1], usr, c[2]); code != 403 {
+			t.Fatal("non-admin", c[0], c[1], code, m)
+		}
+	}
+}
+
+func TestP4ZeroKeeps(t *testing.T) {
+	e := setup(t)
+	adm := e.login("root")
+	e.trashFile("old.txt")
+	e.age("old.txt", 400)
+	code, m := e.req("POST", purgeEP, adm, "")
+	if code != 200 || m["purged"] != float64(0) || e.count("old.txt") != 1 || len(e.find("old.txt")) != 1 {
+		t.Fatal(code, m)
+	}
+}
+
+func TestP5PurgeExpired(t *testing.T) {
+	e := setup(t)
+	adm := e.login("root")
+	e.trashFile("old.txt")
+	e.trashFile("new.txt")
+	e.age("old.txt", 10)
+	e.setDays(adm, 7)
+	code, m := e.req("POST", purgeEP, adm, "")
+	if code != 200 || m["purged"] != float64(1) {
+		t.Fatal(code, m)
+	}
+	if e.count("old.txt") != 0 || len(e.find("old.txt")) != 0 {
+		t.Fatal("old remains")
+	}
+	if e.count("new.txt") != 1 || len(e.find("new.txt")) != 1 {
+		t.Fatal("new removed")
+	}
+}
+
+func TestP6Tampered(t *testing.T) {
+	e := setup(t)
+	adm := e.login("root")
+	live := e.home(e.alice) + "/live.txt"
+	e.write(e.alice, live, "keep")
+	e.trashFile("control.txt")
+	e.trashFile("evil.txt")
+	e.age("control.txt", 10)
+	e.age("evil.txt", 10)
+	disk := e.find("live.txt")[0]
+	storage := filepath.Join(e.dir, "storage")
+	rel, _ := filepath.Rel(storage, disk)
+	var entry trash.Entry
+	if err := e.app.DB.First(&entry, "name = ?", "evil.txt").Error; err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	_ = os.WriteFile(outside, []byte("x"), 0o600)
+	e.setDays(adm, 7)
+	for _, bad := range []string{rel, disk, outside} {
+		e.app.DB.Model(&trash.Entry{}).Where("id = ?", entry.ID).Update("trash_path", bad)
+		e.req("POST", purgeEP, adm, "")
+		if _, err := os.Stat(disk); err != nil {
+			t.Fatal("live file deleted via", bad)
+		}
+		if _, err := os.Stat(outside); err != nil {
+			t.Fatal("outside file deleted")
+		}
+	}
+	// 坏记录不能挡住正常记录的清理
+	if e.count("control.txt") != 0 {
+		t.Fatal("control not purged")
+	}
+}
+
+func TestP7Restart(t *testing.T) {
+	dir := t.TempDir()
+	e := boot(t, dir)
+	u := setupUsers(e)
+	e.setDays(u, 9)
+	e.stop()
+	e2 := boot(t, dir)
+	defer e2.stop()
+	if code, m := e2.req("GET", settingsEP, e2.login("root"), ""); code != 200 || m["retention_days"] != float64(9) {
+		t.Fatal(code, m)
+	}
+}
