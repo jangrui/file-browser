@@ -30,6 +30,6 @@ COPY --from=builder --chmod=0755 /out/filebrowser /usr/local/bin/filebrowser
 WORKDIR /app
 USER root
 EXPOSE 8080 2022
-VOLUME ["/data", "/state", "/uploads"]
+VOLUME ["/state", "/uploads"]
 ENTRYPOINT ["filebrowser"]
 CMD ["serve", "--config", "/etc/filebrowser/config.yml"]
