@@ -463,6 +463,11 @@ func (m *Module) restore(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, r, errs.Internal(err))
 		return
 	}
+	for _, plan := range plans {
+		if backend, berr := m.backendFor(r.Context(), plan.entry); berr == nil {
+			cleanupEmptyTrashEntryDir(r.Context(), backend, plan.source)
+		}
+	}
 	httpx.OK(w, map[string]any{"restored": len(plans)})
 }
 
@@ -543,5 +548,17 @@ func (m *Module) deleteBackendEntry(ctx context.Context, entry *Entry) error {
 	if _, err := backend.Stat(ctx, source); err != nil {
 		return err
 	}
-	return backend.RemoveAll(ctx, source)
+	if err := backend.RemoveAll(ctx, source); err != nil {
+		return err
+	}
+	cleanupEmptyTrashEntryDir(ctx, backend, source)
+	return nil
+}
+
+func cleanupEmptyTrashEntryDir(ctx context.Context, backend vfs.Backend, source string) {
+	entryDir := path.Dir(source)
+	if entryDir == "." || entryDir == "/" || !vfs.HasTrashSegment(entryDir) {
+		return
+	}
+	_ = backend.Remove(ctx, entryDir)
 }

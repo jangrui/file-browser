@@ -395,6 +395,7 @@ body.sidebar-resizing .app-workspace {
 
 .mount-sort-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   padding-left: 2px;
 }
@@ -402,6 +403,7 @@ body.sidebar-resizing .app-workspace {
 .mount-sort-row {
   position: relative;
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   padding: 2px 4px 2px 2px;
@@ -462,6 +464,7 @@ body.sidebar-resizing .app-workspace {
   display: flex;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   align-items: center;
   gap: 8px;
   padding: 5px 6px;
@@ -594,7 +597,9 @@ body.sidebar-resizing .app-workspace {
 
 .tree-mount-title {
   display: flex;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
   align-items: baseline;
   gap: 8px;
 }
@@ -607,8 +612,12 @@ body.sidebar-resizing .app-workspace {
 }
 
 .tree-mount-title small {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
   color: var(--fb-text-sidebar-dim);
   font-size: var(--fb-text-2xs);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

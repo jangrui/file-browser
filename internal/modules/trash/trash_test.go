@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	stdpath "path"
 	"strings"
 	"testing"
 
@@ -189,6 +190,9 @@ func TestTrashMovesSameBackendRestoresAndDeletesPermanently(t *testing.T) {
 	if restore.Code != http.StatusOK || readFile(t, f.app, f.member, path) != "report" {
 		t.Fatalf("恢复失败: status=%d body=%s", restore.Code, restore.Body.String())
 	}
+	if _, err := backend.Stat(context.Background(), stdpath.Dir(entry.TrashPath)); !errs.IsCode(err, errs.CodeNotFound) {
+		t.Fatalf("恢复后空条目目录未清理: %v", err)
+	}
 
 	if err := memberFS.Remove(context.Background(), path); err != nil {
 		t.Fatalf("再次软删除失败: %v", err)
@@ -203,6 +207,9 @@ func TestTrashMovesSameBackendRestoresAndDeletesPermanently(t *testing.T) {
 	}
 	if _, err := backend.Stat(context.Background(), deleted.TrashPath); !errs.IsCode(err, errs.CodeNotFound) {
 		t.Fatalf("永久删除后隐藏文件仍存在: %v", err)
+	}
+	if _, err := backend.Stat(context.Background(), stdpath.Dir(deleted.TrashPath)); !errs.IsCode(err, errs.CodeNotFound) {
+		t.Fatalf("永久删除后空条目目录未清理: %v", err)
 	}
 	if _, err := memberFS.Stat(context.Background(), path); !errs.IsCode(err, errs.CodeNotFound) {
 		t.Fatalf("永久删除后用户文件仍存在: %v", err)
