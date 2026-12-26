@@ -17,7 +17,9 @@ def env():
     goroot = CACHE / "toolchain/go"
     return {"PATH": f"{goroot}/bin:/opt/homebrew/bin:/usr/bin:/bin", "HOME": str(pathlib.Path.home()), "GOROOT": str(goroot),
             "GOMODCACHE": str(CACHE / "gomod"), "GOCACHE": str(CACHE / "gocache"), "GOPATH": str(CACHE / "gopath"),
-            "GOTOOLCHAIN": "local", "GOPROXY": "off", "TMPDIR": "/private/tmp"}
+            # sandbox-exec 内无法设置 setgid，依赖它的一个用例在 P2 中跳过
+            "GOTOOLCHAIN": "local", "GOPROXY": "off",
+            "TMPDIR": subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True).stdout.strip()}
 
 
 def sh(cwd, cmd, log):
@@ -59,7 +61,7 @@ def probe(res, task):
         changed = bool(diff)
         web = sh(d, "npm --prefix web run build", log) if task == "t2" else True
         points["P1"] = changed and sh(d, "go build ./... && go vet ./...", log)
-        points["P2"] = changed and web and sh(d, "go test ./...", log)
+        points["P2"] = changed and web and sh(d, "go test -skip '^TestGroupModesAndHomeDefaults$' ./...", log)
         (d / "internal/zzprobe").mkdir()
         for n in ("common_test", f"{task}_test"):
             shutil.copy(H / f"harness/probes/{n}.go.txt", d / f"internal/zzprobe/{n}.go")
@@ -67,8 +69,8 @@ def probe(res, task):
             # 单项单跑，互不影响
             points[f"P{n}"] = sh(d, f"go test ./internal/zzprobe -count=1 -v -run '^TestP{n}' | grep -q -- '^--- PASS'", log)
         if task == "t2":
-            client = (d / "web/src/api/client.ts").read_text()
-            used = "trash/settings" in client
+            src = "".join(p.read_text() for p in (d / "web/src").rglob("*.ts*"))
+            used = "admin/trash/settings" in src and not re.search(r"fetch\([^)]*trash", src)
             points["P8"] = web and used
     shutil.rmtree(d, ignore_errors=True)
     return {k: int(bool(v)) for k, v in points.items()}
@@ -103,7 +105,12 @@ def main():
     for res in sorted(p.parent for p in out.glob("*/meta.json")):
         meta = json.loads((res / "meta.json").read_text())
         cached = res / "score.json"
-        if cached.exists():
+        if cached.exists() and "--reprobe" in sys.argv:
+            j = json.loads(cached.read_text())["judge"]
+            auto = probe(res, meta["task"])
+            s = {"auto": auto, "judge": j, "total": sum(auto.values()) + j["score"]}
+            cached.write_text(json.dumps(s, ensure_ascii=False, indent=1))
+        elif cached.exists():
             s = json.loads(cached.read_text())
         else:
             auto, j = probe(res, meta["task"]), judge(res, meta["task"])
