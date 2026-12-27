@@ -3,3 +3,8 @@
 /output/
 /bin/
 __pycache__/
+
+# AI 智能体相关内容只留在本地，不纳入版本管理
+AGENTS.md
+CLAUDE.md
+.claude/
