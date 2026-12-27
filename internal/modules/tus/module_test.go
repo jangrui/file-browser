@@ -137,6 +137,42 @@ func TestTusAsyncPublishesThroughUserFSWithQuotaAndHash(t *testing.T) {
 	}
 }
 
+// 上传被占用时，他人仍应得到 404：鉴权在取锁之前。
+func TestTusBusyUploadStaysHiddenFromOthers(t *testing.T) {
+	app, _, owner, other := newTestUpload(t)
+	rec := request(t, app, owner.token, http.MethodPost, "/api/v1/tus", nil, map[string]string{
+		"Upload-Length":   "3",
+		"Upload-Metadata": metadata("/home/"+owner.user.Username+"/busy.bin", "busy.bin"),
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("创建失败: %d %s", rec.Code, rec.Body.String())
+	}
+	id := uploadID(t, rec)
+	lease, ok, err := app.Locker.TryLock(context.Background(), "tus:upload:"+id, time.Minute)
+	if err != nil || !ok {
+		t.Fatalf("占用上传锁: ok=%v err=%v", ok, err)
+	}
+	defer func() { _ = lease.Unlock(context.Background()) }()
+
+	patch := map[string]string{"Content-Type": "application/offset+octet-stream", "Upload-Offset": "0"}
+	for _, c := range []struct {
+		method, path string
+		body         []byte
+		headers      map[string]string
+	}{
+		{http.MethodPost, "/api/v1/tus/" + id + "/publish", nil, nil},
+		{http.MethodPatch, "/api/v1/tus/" + id, []byte("abc"), patch},
+		{http.MethodDelete, "/api/v1/tus/" + id, nil, nil},
+	} {
+		if got := request(t, app, other.token, c.method, c.path, c.body, c.headers); got.Code != http.StatusNotFound {
+			t.Errorf("他人 %s 应 404，实际 %d %s", c.method, got.Code, got.Body.String())
+		}
+		if got := request(t, app, owner.token, c.method, c.path, c.body, c.headers); got.Code != http.StatusConflict {
+			t.Errorf("属主 %s 应 409，实际 %d %s", c.method, got.Code, got.Body.String())
+		}
+	}
+}
+
 func TestTusCapacityRejectsDeclaredLengthWithoutLargeFile(t *testing.T) {
 	app, _, owner, _ := newTestUpload(t)
 	if err := app.Settings.Set(context.Background(), "tus.capacity_reserve_bytes", 1); err != nil {

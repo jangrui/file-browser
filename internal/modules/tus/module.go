@@ -547,6 +547,21 @@ func (m *Module) authorizedUpload(r *http.Request, id string) (*Upload, error) {
 	return up, nil
 }
 
+// withAuthorizedLease 先鉴权再取锁：否则他人在上传被占用时得到 409 而不是 404，
+// 能探知上传存在，还能抢占锁干扰属主。锁内重新读取，回调拿到的是最新记录。
+func (m *Module) withAuthorizedLease(r *http.Request, id string, fn func(context.Context, *Upload) error) error {
+	if _, err := m.authorizedUpload(r, id); err != nil {
+		return err
+	}
+	return m.withUploadLease(r.Context(), id, func(ctx context.Context) error {
+		up, err := m.authorizedUpload(r.WithContext(ctx), id)
+		if err != nil {
+			return err
+		}
+		return fn(ctx, up)
+	})
+}
+
 // withUploadLease serializes offset reads, temporary writes, and DB updates for
 // one upload across replicas. The operation context is canceled when the lease
 // is lost, so a stale writer cannot damage bytes owned by the next holder.
