@@ -48,7 +48,10 @@ jobs:
             echo "::error::仓库 Secret SENSITIVE_TERMS 未设置"
             exit 1
           fi
-          go test ./internal/archtest -run '^TestNoSensitiveTerms$' -count=1 -v
+          # 词表全是空行时测试会 SKIP，改名后 -run 匹配不到也返回成功，故要求出现 PASS。
+          out=$(go test ./internal/archtest -run '^TestNoSensitiveTerms$' -count=1 -v) || { echo "$out"; exit 1; }
+          echo "$out"
+          grep -q -- '^--- PASS: TestNoSensitiveTerms' <<<"$out"
       - name: Validate build and deployment
         run: |
           make web-build
