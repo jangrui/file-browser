@@ -207,6 +207,7 @@ export function FileTableView({
       title: '名称',
       dataIndex: 'name',
       key: 'name',
+      width: 260,
       ellipsis: true,
       render: (_value, item) => (
         <div className="file-row-name-wrap">
@@ -231,16 +232,17 @@ export function FileTableView({
       title: '大小',
       dataIndex: 'size',
       key: 'size',
+      align: 'right',
+      className: 'file-numeric',
       width: 96,
-      responsive: ['sm'],
       render: (_value, item) => item.is_dir ? '—' : formatBytes(item.size),
     },
     {
       title: '修改时间',
       dataIndex: 'mod_time',
       key: 'mod_time',
+      className: 'file-numeric',
       width: 170,
-      responsive: ['sm'],
       render: (value: string) => formatDate(value),
     },
     {
@@ -248,7 +250,6 @@ export function FileTableView({
       dataIndex: 'owner',
       key: 'owner',
       width: 110,
-      responsive: ['md'],
       ellipsis: true,
       render: (value: string | undefined) => value || '—',
     },
@@ -257,6 +258,7 @@ export function FileTableView({
       key: 'actions',
       width: 54,
       align: 'right',
+      fixed: 'right',
       render: (_value, item) => (
         <Dropdown
           menu={{ items: contextItems }}
@@ -299,6 +301,7 @@ export function FileTableView({
           pagination={false}
           size="middle"
           tableLayout="fixed"
+          scroll={{ x: 760 }}
           components={{ body: { row: DraggableDroppableTableRow } }}
           rowSelection={{
             selectedRowKeys: selectedKeys,

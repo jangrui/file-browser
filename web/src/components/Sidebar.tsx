@@ -456,7 +456,7 @@ function SidebarContent({ onNavigate, collapsed = false, onToggleCollapse }: Sid
       </div>
 
       <nav className="primary-nav" aria-label="主导航">
-        {navItems.map((item) => (
+        {navItems.filter((item) => !onNavigate || item.to === '/account' || item.to === '/admin').map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -637,11 +637,10 @@ export function MobileSidebar({ open, onClose }: { open: boolean; onClose: () =>
     <Drawer
       open={open}
       onClose={onClose}
-      placement="left"
-      width={300}
-      closable={false}
+      placement="bottom"
+      height="min(80dvh, 640px)"
       rootClassName="mobile-sidebar-drawer"
-      title={null}
+      title="工作区导航"
     >
       <SidebarContent onNavigate={onClose} />
     </Drawer>

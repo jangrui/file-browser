@@ -810,10 +810,19 @@ export default function FilesPage() {
           </div>
         ) : null}
 
-        <div className="file-content">
-          {loading ? <div className="file-loading"><Spin /></div> : null}
+        <div className="file-content" aria-busy={loading}>
+          {loading ? <div className="file-loading" role="status"><Spin /><span>正在读取文件</span></div> : null}
           {!items.length && !loading && !loadError ? (
-            <Empty description={searchTerm ? '没有匹配的文件' : '当前目录为空，拖入文件开始上传'} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={searchTerm ? '没有匹配的文件，请尝试其他关键词。' : readOnly ? '这个只读目录暂无文件。' : '此目录还没有文件。'}
+            >
+              {!searchTerm && !readOnly ? (
+                <Button icon={<AppIcon name="upload" size="sm" />} onClick={() => fileInputRef.current?.click()}>
+                  上传文件
+                </Button>
+              ) : null}
+            </Empty>
           ) : view === 'list' ? (
             <FileTableView
               items={items}
@@ -856,7 +865,6 @@ export default function FilesPage() {
             total={total}
             showSizeChanger
             pageSizeOptions={[20, 50, 100, 200]}
-            showTotal={searchTerm ? undefined : (count) => `共 ${count} 项`}
             onChange={(nextPage, nextSize) => {
               setPage(nextSize !== pageSize ? 1 : nextPage);
               setPageSize(nextSize);

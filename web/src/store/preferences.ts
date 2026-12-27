@@ -17,7 +17,7 @@ export type FilesSortField = 'name' | 'mtime' | 'size';
 export type SortOrder = 'asc' | 'desc';
 
 // 侧栏宽度范围（像素）；折叠后只保留图标栏
-export const SIDEBAR_DEFAULT_WIDTH = 258;
+export const SIDEBAR_DEFAULT_WIDTH = 256;
 export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 520;
 export const SIDEBAR_COLLAPSED_WIDTH = 68;

@@ -17,6 +17,14 @@
   --fb-text-xl: 18px;
   --fb-text-2xl: 22px;
 
+  --fb-text-title: 24px;
+  --fb-line-small: 16px;
+  --fb-line-body: 20px;
+  --fb-line-title: 32px;
+  --fb-weight-normal: 400;
+  --fb-weight-medium: 500;
+  --fb-weight-semibold: 600;
+
   /* 间距标尺 */
   --fb-space-1: 4px;
   --fb-space-2: 8px;
@@ -35,12 +43,12 @@
   --fb-radius-pill: 999px;
 
   /* 表面与背景色 */
-  --fb-bg-canvas: #f3f6f5;
+  --fb-bg-canvas: #f7f7f6;
   --fb-bg-surface: #ffffff;
   --fb-bg-surface-elevated: #fbfcfc;
-  --fb-bg-surface-subtle: #f6f8f8;
-  --fb-bg-surface-hover: #f1f6f4;
-  --fb-bg-glass: rgba(255, 255, 255, 0.92);
+  --fb-bg-surface-subtle: #f5f5f4;
+  --fb-bg-surface-hover: #efefee;
+  --fb-bg-glass: rgba(247, 247, 246, 0.96);
   --fb-bg-mask: rgba(255, 255, 255, 0.72);
   --fb-bg-backdrop: rgba(12, 25, 28, 0.46);
   --fb-bg-media: #132226;
@@ -48,27 +56,27 @@
   --fb-bg-image-stage: #eef1f1;
 
   /* 侧边栏与品牌深色面 */
-  --fb-bg-sidebar: #193337;
-  --fb-bg-sidebar-deep: #173438;
-  --fb-bg-sidebar-hover: rgba(255, 255, 255, 0.065);
-  --fb-bg-sidebar-active: #275157;
-  --fb-bg-sidebar-card: rgba(255, 255, 255, 0.045);
-  --fb-border-sidebar: rgba(255, 255, 255, 0.08);
-  --fb-text-sidebar: #dfe9e7;
-  --fb-text-sidebar-strong: #ffffff;
-  --fb-text-sidebar-muted: #9eb4b2;
-  --fb-text-sidebar-dim: #799895;
+  --fb-bg-sidebar: #f2f2f1;
+  --fb-bg-sidebar-deep: #ebebea;
+  --fb-bg-sidebar-hover: rgba(0, 0, 0, 0.05);
+  --fb-bg-sidebar-active: #e4e8e6;
+  --fb-bg-sidebar-card: rgba(255, 255, 255, 0.62);
+  --fb-border-sidebar: rgba(0, 0, 0, 0.10);
+  --fb-text-sidebar: #343837;
+  --fb-text-sidebar-strong: #232625;
+  --fb-text-sidebar-muted: #565c5a;
+  --fb-text-sidebar-dim: #646b68;
 
   /* 文本色阶 */
-  --fb-text-primary: #1c2a31;
-  --fb-text-secondary: #41515a;
-  --fb-text-muted: #68757d;
-  --fb-text-subtle: #8b969c;
+  --fb-text-primary: #242625;
+  --fb-text-secondary: #454947;
+  --fb-text-muted: #5e6562;
+  --fb-text-subtle: #68716e;
   --fb-text-on-primary: #ffffff;
 
   /* 边框色阶 */
-  --fb-border: #dde3e6;
-  --fb-border-subtle: #edf0f1;
+  --fb-border: #dedfdd;
+  --fb-border-subtle: #ebedea;
   --fb-border-strong: #bfd2cd;
   --fb-border-selection: #6ca198;
 
@@ -78,7 +86,7 @@
   --fb-primary-deep: #173b3a;
   --fb-primary-soft: #e8f2ef;
   --fb-primary-soft-border: #d4e6e0;
-  --fb-primary-ring: rgba(37, 106, 99, 0.48);
+  --fb-primary-ring: #46796e;
 
   --fb-info: #2f6476;
   --fb-info-soft: #eaf2f5;
@@ -120,53 +128,68 @@
   --fb-z-dnd-overlay: 1200;
 
   /* 布局尺寸 */
-  --sidebar-width: 258px;
-  --topbar-height: 64px;
+  --fb-icon-xs: 12px;
+  --fb-icon-sm: 14px;
+  --fb-icon-md: 16px;
+  --fb-icon-lg: 18px;
+  --fb-icon-xl: 24px;
+  --fb-icon-2xl: 36px;
+  /* Ant Design Outlined 的轮廓由原始图标路径定义。 */
+  --fb-focus-width: 2px;
+  --fb-content-gutter: 24px;
+  --fb-sidebar-width: 256px;
+  --fb-control-height: 36px;
+  --fb-toolbar-height: 56px;
+  --fb-table-row-height: 48px;
+  --fb-topbar-height: 56px;
+  --fb-touch-size: 44px;
+  --fb-bottom-nav-height: calc(56px + env(safe-area-inset-bottom));
+  --topbar-height: var(--fb-topbar-height);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --fb-bg-canvas: #0e1618;
-  --fb-bg-surface: #141f22;
-  --fb-bg-surface-elevated: #19262a;
-  --fb-bg-surface-subtle: #182427;
-  --fb-bg-surface-hover: #1e2d31;
-  --fb-bg-glass: rgba(20, 31, 34, 0.92);
+  --fb-bg-canvas: #151616;
+  --fb-bg-surface: #1b1c1c;
+  --fb-bg-surface-elevated: #232424;
+  --fb-bg-surface-subtle: #202121;
+  --fb-bg-surface-hover: #282929;
+  --fb-bg-glass: rgba(27, 28, 28, 0.96);
   --fb-bg-mask: rgba(14, 22, 24, 0.76);
   --fb-bg-backdrop: rgba(4, 9, 10, 0.65);
   --fb-bg-media: #0a1214;
   --fb-bg-media-card: #152529;
   --fb-bg-image-stage: #101a1c;
 
-  --fb-bg-sidebar: #0d1d20;
-  --fb-bg-sidebar-deep: #0b181b;
+  --fb-bg-sidebar: #1b1c1c;
+  --fb-bg-sidebar-deep: #181919;
   --fb-bg-sidebar-hover: rgba(255, 255, 255, 0.06);
-  --fb-bg-sidebar-active: #1e4247;
+  --fb-bg-sidebar-active: #293331;
   --fb-bg-sidebar-card: rgba(255, 255, 255, 0.035);
   --fb-border-sidebar: rgba(255, 255, 255, 0.07);
-  --fb-text-sidebar: #d4e2df;
+  --fb-text-sidebar: #dedfdd;
   --fb-text-sidebar-strong: #f2f8f7;
-  --fb-text-sidebar-muted: #8ea6a3;
-  --fb-text-sidebar-dim: #698582;
+  --fb-text-sidebar-muted: #a4aaa7;
+  --fb-text-sidebar-dim: #929996;
 
-  --fb-text-primary: #e6eff0;
-  --fb-text-secondary: #b7c6c9;
-  --fb-text-muted: #8b9da1;
-  --fb-text-subtle: #6d7f84;
+  --fb-text-primary: #eeeeec;
+  --fb-text-secondary: #c4c8c6;
+  --fb-text-muted: #a5adab;
+  --fb-text-subtle: #929c98;
   --fb-text-on-primary: #ffffff;
 
-  --fb-border: #253438;
-  --fb-border-subtle: #1e2b2f;
+  --fb-border: #363938;
+  --fb-border-subtle: #2b2e2d;
   --fb-border-strong: #395b56;
   --fb-border-selection: #4d9a8f;
 
-  --fb-primary: #348b82;
+  --fb-primary: #306f66;
   --fb-primary-hover: #3ea399;
   --fb-primary-deep: #1b4a46;
   --fb-primary-soft: rgba(52, 139, 130, 0.16);
   --fb-primary-soft-border: rgba(77, 154, 143, 0.34);
-  --fb-primary-ring: rgba(62, 163, 153, 0.52);
+  --fb-primary-ring: #87b7ad;
 
   --fb-info: #5aa3bb;
   --fb-info-soft: rgba(90, 163, 187, 0.15);
@@ -196,4 +219,11 @@
   --fb-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.45);
   --fb-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.58);
   --fb-shadow-fab: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 720px) {
+  :root,
+  [data-theme='light'] {
+    --fb-content-gutter: 12px;
+  }
 }

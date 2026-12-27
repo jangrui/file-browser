@@ -4,46 +4,26 @@
 .login-page {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: minmax(360px, 46%) 1fr;
+  min-height: 100dvh;
+  grid-template-rows: auto 1fr;
+  padding-top: max(var(--fb-space-4), env(safe-area-inset-top));
+  padding-right: max(var(--fb-content-gutter), env(safe-area-inset-right));
+  padding-left: max(var(--fb-content-gutter), env(safe-area-inset-left));
+  padding-bottom: max(var(--fb-space-6), env(safe-area-inset-bottom));
   background: var(--fb-bg-canvas);
 }
 
-.login-intro {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  padding: clamp(34px, 5vw, 68px);
-  color: var(--fb-text-sidebar);
-  background: var(--fb-bg-sidebar-deep);
+.login-theme-corner {
+  justify-self: end;
 }
 
-.login-intro::before,
-.login-intro::after {
-  position: absolute;
-  content: '';
-  pointer-events: none;
-}
-
-.login-intro::before {
-  right: -140px;
-  bottom: -130px;
-  width: 430px;
-  height: 430px;
-  border: 1px solid rgba(216, 237, 232, 0.14);
-  border-radius: 50%;
-  box-shadow: 0 0 0 72px rgba(216, 237, 232, 0.025), 0 0 0 144px rgba(216, 237, 232, 0.018);
-}
-
-.login-intro::after {
-  top: 20%;
-  right: 12%;
-  width: 90px;
-  height: 1px;
-  background: rgba(216, 237, 232, 0.22);
-  box-shadow: 0 18px 0 rgba(216, 237, 232, 0.11), 0 36px 0 rgba(216, 237, 232, 0.08);
+.login-panel {
+  display: grid;
+  width: min(100%, 408px);
+  align-content: center;
+  justify-self: center;
+  gap: var(--fb-space-4);
+  padding-block: var(--fb-space-6);
 }
 
 .login-brand,
@@ -52,160 +32,87 @@
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--fb-space-3);
+}
+
+.login-brand {
+  justify-content: center;
+  color: var(--fb-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .login-brand strong {
-  color: var(--fb-text-sidebar-strong);
-  font-size: 15px;
-}
-
-.login-brand span:last-child {
-  margin-top: 1px;
-  color: var(--fb-text-sidebar-muted);
-  font-size: var(--fb-text-xs);
-}
-
-.login-copy {
-  position: relative;
-  z-index: 1;
-  max-width: 560px;
-}
-
-.login-kicker {
-  margin: 0 0 17px;
-  color: var(--fb-text-sidebar-muted);
-  font-size: var(--fb-text-2xs);
-  font-weight: 750;
-  letter-spacing: 0.19em;
-}
-
-.login-copy h1 {
-  margin: 0 0 22px;
-  color: var(--fb-text-sidebar-strong);
-  font-size: clamp(39px, 5.6vw, 67px);
-  font-weight: 600;
-  letter-spacing: -0.055em;
-  line-height: 1.06;
-}
-
-.login-copy > p:last-child {
-  max-width: 480px;
-  margin: 0;
-  color: var(--fb-text-sidebar-muted);
-  font-size: var(--fb-text-md);
-  line-height: 1.8;
-}
-
-.login-meta {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 18px;
-  color: var(--fb-text-sidebar-dim);
-  font-size: var(--fb-text-xs);
-}
-
-.login-meta span + span::before {
-  margin-right: 18px;
-  content: '·';
-}
-
-.login-panel {
-  position: relative;
-  display: flex;
-  min-height: 100vh;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 34px clamp(24px, 5vw, 70px);
-}
-
-.login-theme-corner {
-  position: absolute;
-  top: 20px;
-  right: 24px;
+  font-size: var(--fb-text-lg);
+  font-weight: var(--fb-weight-semibold);
 }
 
 .login-card {
-  width: min(100%, 470px);
   background: var(--fb-bg-surface);
-  border: 1px solid var(--fb-border);
-  box-shadow: var(--fb-shadow-sm) !important;
+  border-color: var(--fb-border);
 }
 
 .login-card .ant-card-body {
-  padding: clamp(20px, 3vw, 28px);
+  padding: var(--fb-space-6);
+}
+
+.login-card .ant-form-item {
+  margin-bottom: var(--fb-space-4);
 }
 
 .login-card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
+  margin-bottom: var(--fb-space-5);
 }
 
-.login-card-heading .ant-typography {
-  margin-bottom: 5px;
-}
-
-.login-card-heading h2.ant-typography {
+.login-card-heading h1.ant-typography {
+  margin: 0 0 var(--fb-space-1);
   color: var(--fb-text-primary);
-  font-size: 27px;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-size: var(--fb-text-title);
+  font-weight: var(--fb-weight-semibold);
+  line-height: var(--fb-line-title);
 }
 
-.login-card-heading p.ant-typography {
+.login-card-heading .ant-typography:last-child {
+  margin: 0;
   color: var(--fb-text-muted);
-  font-size: var(--fb-text-sm);
-}
-
-.login-shield {
-  margin-top: 3px;
-  color: var(--fb-primary);
-  font-size: 26px;
 }
 
 .login-alert {
-  margin-bottom: 15px;
+  margin-bottom: var(--fb-space-4);
+  overflow-wrap: anywhere;
 }
 
 .provider-grid {
   display: grid;
-  gap: 8px;
+  gap: var(--fb-space-2);
 }
 
 .provider-button {
   display: flex;
+  height: auto;
+  min-height: var(--fb-touch-size);
   justify-content: space-between;
+  white-space: normal;
 }
 
 .provider-name {
-  font-weight: 550;
+  min-width: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.login-footnote {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 17px;
-  color: var(--fb-text-subtle);
-  font-size: var(--fb-text-2xs);
-}
-
-.login-legal {
-  margin-top: 22px;
-  color: var(--fb-text-subtle);
-  font-size: var(--fb-text-2xs);
+.login-footer {
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+  line-height: var(--fb-line-small);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* 文件工作台 */
 .files-page {
   position: relative;
   min-height: calc(100vh - var(--topbar-height));
-  padding: 20px 24px 28px;
+  padding: var(--fb-space-5) var(--fb-content-gutter) var(--fb-space-6);
 }
 
 .path-section {
@@ -214,7 +121,6 @@
   background: var(--fb-bg-surface);
   border: 1px solid var(--fb-border);
   border-radius: var(--fb-radius-lg);
-  box-shadow: var(--fb-shadow-xs);
 }
 
 .path-section .ant-alert {
@@ -297,22 +203,31 @@
   background: var(--fb-bg-surface);
   border: 1px solid var(--fb-border);
   border-radius: var(--fb-radius-lg);
-  box-shadow: var(--fb-shadow-sm);
 }
 
 .file-toolbar {
   display: flex;
-  min-height: 64px;
+  min-height: var(--fb-toolbar-height);
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 11px 14px;
+  padding: var(--fb-space-2) var(--fb-space-3);
   border-bottom: 1px solid var(--fb-border-subtle);
 }
 
 .toolbar-main,
 .toolbar-secondary {
   min-width: 0;
+}
+
+@media (min-width: 721px) {
+  .file-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .toolbar-main {
+    flex-wrap: nowrap;
+  }
 }
 
 .toolbar-secondary {
@@ -322,7 +237,7 @@
 }
 
 .file-search {
-  width: clamp(180px, 22vw, 300px);
+  width: clamp(180px, 18vw, 240px);
 }
 
 .toolbar-secondary .ant-select {
@@ -366,25 +281,32 @@
   position: absolute;
   z-index: 4;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fb-space-2);
+  color: var(--fb-text-muted);
   background: var(--fb-bg-mask);
   backdrop-filter: blur(2px);
 }
 
-.file-table .ant-table-thead > tr > th {
+.file-table.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell {
   height: 40px;
   padding-top: 8px;
   padding-bottom: 8px;
-  font-size: var(--fb-text-xs);
-  letter-spacing: 0.03em;
+  font-size: var(--fb-text-sm);
 }
 
-.file-table .ant-table-tbody > tr > td {
-  height: 50px;
+.file-table.ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell {
+  height: var(--fb-table-row-height);
   padding-top: 7px;
   padding-bottom: 7px;
   transition: background-color var(--fb-duration-instant) var(--fb-ease-standard);
+}
+
+.file-table .file-numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .file-table .ant-table-tbody > tr {
@@ -1452,28 +1374,6 @@
     inset: 18px;
   }
 
-  .login-page {
-    grid-template-columns: 1fr;
-  }
-
-  .login-intro {
-    min-height: auto;
-    padding: 30px 28px 38px;
-  }
-
-  .login-copy {
-    margin: 60px 0;
-  }
-
-  .login-copy h1 {
-    font-size: clamp(34px, 9vw, 52px);
-  }
-
-  .login-panel {
-    min-height: auto;
-    padding: 34px 20px 50px;
-  }
-
   .access-page {
     grid-template-columns: 1fr;
     gap: 32px;
@@ -1518,7 +1418,10 @@
 
 @media (max-width: 720px) {
   .files-page {
-    padding: 14px 12px 22px;
+    padding: var(--fb-space-3)
+      max(var(--fb-content-gutter), env(safe-area-inset-right))
+      var(--fb-space-6)
+      max(var(--fb-content-gutter), env(safe-area-inset-left));
   }
 
   .admin-overview-head,
@@ -1548,26 +1451,92 @@
     width: 100%;
   }
 
+  .path-breadcrumb ol {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .path-breadcrumb .crumb-button {
+    min-height: var(--fb-touch-size);
+    white-space: nowrap;
+  }
+
   .path-tools {
     width: 100%;
     justify-content: flex-end;
   }
 
-  .file-toolbar {
-    padding: 10px;
+  .file-name-dialog {
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .file-name-dialog .ant-modal {
+    top: auto;
+    width: 100% !important;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .file-name-dialog .ant-modal-content {
+    padding-bottom: max(var(--fb-space-6), env(safe-area-inset-bottom));
+    border-radius: var(--fb-radius-xl) var(--fb-radius-xl) 0 0;
+  }
+
+  .file-name-dialog .ant-input {
+    font-size: var(--fb-text-lg);
+  }
+
+  .file-name-dialog .ant-btn,
+  .file-name-dialog .ant-input,
+  .file-name-dialog .ant-modal-close {
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+  }
+
+  .file-toolbar .ant-btn,
+  .file-content .ant-empty .ant-btn,
+  .path-nav .ant-btn,
+  .file-toolbar .ant-input-affix-wrapper,
+  .file-toolbar .ant-select,
+  .file-toolbar .ant-segmented-item-label,
+  .path-tools .ant-btn,
+  .file-table .ant-btn,
+  .file-table .file-name-button,
+  .file-footer .ant-pagination > li {
+    min-height: var(--fb-touch-size);
+  }
+
+  .file-toolbar .ant-btn-icon-only,
+  .file-table .ant-btn-icon-only,
+  .file-footer .ant-pagination > li {
+    min-width: var(--fb-touch-size);
+  }
+
+  .file-toolbar .ant-input-affix-wrapper,
+  .file-toolbar input.ant-input,
+  .path-input input.ant-input {
+    font-size: var(--fb-text-lg);
   }
 
   .toolbar-secondary {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
   .toolbar-secondary .ant-select {
-    flex: 1;
-    min-width: 128px;
+    width: 100%;
   }
 
   .file-search {
-    flex-basis: 100%;
+    grid-column: span 2;
+    width: 100%;
+  }
+
+  .toolbar-secondary .ant-segmented-item-label {
+    display: grid;
+    place-items: center;
   }
 
   .file-grid {
@@ -1582,6 +1551,24 @@
 
   .file-footer {
     gap: 8px;
+  }
+
+  .file-table .ant-table-selection-column {
+    width: 48px;
+    min-width: 48px;
+  }
+
+  .file-table .ant-checkbox-wrapper {
+    display: inline-flex;
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+    align-items: center;
+    justify-content: center;
+  }
+
+  .file-table .ant-table-content {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
   }
 
   .file-footer .ant-pagination {
@@ -1674,25 +1661,17 @@
     margin-bottom: 14px;
   }
 
-  .login-intro {
-    padding: 24px 20px 30px;
-  }
-
-  .login-copy {
-    margin: 44px 0 24px;
-  }
-
-  .login-meta,
-  .login-footnote {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .login-meta span + span::before {
-    display: none;
-  }
-
   .login-card .ant-card-body {
-    padding: 16px;
+    padding: var(--fb-space-4);
+  }
+
+  .login-page .ant-btn,
+  .login-card .ant-input-affix-wrapper,
+  .login-card .ant-form-item-control-input-content > input.ant-input {
+    min-height: var(--fb-touch-size);
+  }
+
+  .login-card .ant-input {
+    font-size: var(--fb-text-lg);
   }
 }

@@ -60,35 +60,43 @@ export function FileToolbar({
             ],
           }}
           disabled={readOnly}
+          trigger={['click']}
         >
-          <Button type="primary" icon={<AppIcon name="cloudUpload" size="md" />} disabled={readOnly}>
+          <Button type="primary" aria-label="上传" icon={<AppIcon name="cloudUpload" size="md" />} disabled={readOnly}>
             上传
           </Button>
         </Dropdown>
-        <Button icon={<AppIcon name="folderAdd" size="sm" />} disabled={readOnly} onClick={onCreateFolder}>
-          新建文件夹
-        </Button>
-        <Button icon={<AppIcon name="fileAdd" size="sm" />} disabled={readOnly} onClick={onCreateFile}>
-          新建文件
-        </Button>
+        <Dropdown
+          trigger={['click']}
+          disabled={readOnly}
+          menu={{ items: [
+            { key: 'folder', label: '新建文件夹', icon: <AppIcon name="folderAdd" size="sm" />, onClick: onCreateFolder },
+            { key: 'file', label: '新建文件', icon: <AppIcon name="fileAdd" size="sm" />, onClick: onCreateFile },
+          ] }}
+        >
+          <Button aria-label="新建" icon={<AppIcon name="plus" size="sm" />} disabled={readOnly}>新建</Button>
+        </Dropdown>
         <Button icon={<AppIcon name="download" size="sm" />} disabled={!hasItems && !selectedCount} onClick={onDownload}>
           下载
         </Button>
-        <Dropdown menu={{ items: contextItems }} disabled={!selectedCount}>
+        <Dropdown menu={{ items: contextItems }} trigger={['click']} disabled={!selectedCount}>
           <Button icon={<AppIcon name="more" size="sm" />} disabled={!selectedCount}>
             批量操作
           </Button>
         </Dropdown>
-        <Button
-          icon={<AppIcon name={showHidden ? 'eye' : 'eyeOff'} size="sm" />}
-          aria-pressed={showHidden}
-          title={showHidden ? '已显示隐藏文件，点击关闭' : '显示以 . 开头的隐藏文件'}
-          type={showHidden ? 'primary' : 'default'}
-          ghost={showHidden}
-          onClick={onToggleHidden}
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: [{
+              key: 'hidden',
+              label: showHidden ? '关闭隐藏文件显示' : '显示隐藏文件',
+              icon: <AppIcon name={showHidden ? 'eye' : 'eyeOff'} size="sm" />,
+              onClick: onToggleHidden,
+            }],
+          }}
         >
-          显示隐藏文件
-        </Button>
+          <Button aria-label="更多文件显示选项" title="更多文件显示选项" icon={<AppIcon name="more" size="sm" />} />
+        </Dropdown>
       </Space>
 
       <div className="toolbar-secondary">

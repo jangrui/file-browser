@@ -293,18 +293,6 @@
 }
 
 /* 传输任务浮层 */
-.transfer-fab {
-  position: fixed;
-  z-index: var(--fb-z-fab);
-  right: 22px;
-  bottom: 20px;
-  box-shadow: var(--fb-shadow-fab);
-}
-
-.transfer-fab .ant-badge {
-  margin-left: 3px;
-}
-
 .transfer-panel {
   position: fixed;
   z-index: var(--fb-z-panel);
@@ -773,11 +761,6 @@
     bottom: 10px;
     width: calc(100vw - 20px);
     max-height: calc(100vh - 84px);
-  }
-
-  .transfer-fab {
-    right: 12px;
-    bottom: 12px;
   }
 
   .preview-title {

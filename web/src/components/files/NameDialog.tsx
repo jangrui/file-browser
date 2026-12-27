@@ -27,6 +27,8 @@ export function NameDialog({
   return (
     <Modal
       open={Boolean(dialog)}
+      wrapClassName="file-name-dialog"
+      destroyOnHidden
       title={dialog?.mode === 'rename' ? '重命名' : dialog?.mode === 'touch' ? '新建文件' : '新建文件夹'}
       okText={dialog?.mode === 'rename' ? '保存' : '创建'}
       cancelText="取消"
@@ -38,6 +40,7 @@ export function NameDialog({
         名称允许汉字、字母、数字、点、下划线和连字符，且不能以点或连字符开头。
       </p>
       <Input
+        aria-label={dialog?.mode === 'rename' ? '新名称' : '名称'}
         autoFocus
         value={value}
         status={error ? 'error' : undefined}
