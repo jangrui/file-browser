@@ -123,6 +123,8 @@ function SortableMountRow({
   const label = mount.name || mount.key;
   const { activeDrag } = useWorkspaceDnd();
   const mounts = useMounts((state) => state.mounts);
+  // 所有空间都在同一存储时，存储名无法区分任何东西，只会挤占空间名称。
+  const showStorage = new Set(mounts.map((item) => item.storage_name).filter(Boolean)).size > 1;
 
   const {
     attributes,
@@ -163,7 +165,8 @@ function SortableMountRow({
   };
 
   const style = {
-    transform: CSS.Transform.toString(transform),
+    // 各行高度不同（名称可能换行），只平移、不缩放。
+    transform: CSS.Translate.toString(transform),
     transition,
   };
 
@@ -230,7 +233,7 @@ function SortableMountRow({
           <AppIcon name={KIND_ICON[mount.kind] || 'folder'} size="sm" />
           <span className="tree-mount-title">
             <span>{label}</span>
-            {mount.storage_name ? <small>{mount.storage_name}</small> : null}
+            {showStorage && mount.storage_name ? <small>{mount.storage_name}</small> : null}
           </span>
         </button>
         {total > 1 ? (
