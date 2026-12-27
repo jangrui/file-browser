@@ -6,6 +6,18 @@
 
 修改前端后用最新构建在浏览器里走一遍受影响的流程。
 
+## 敏感词检查
+
+仓库是公开的，`internal/archtest` 的 `TestNoSensitiveTerms` 按环境变量 `FB_SENSITIVE_TERMS`（每行一个词，不区分大小写）检查文件名和内容，未设置时跳过。禁词表本身不写进仓库。
+
+本地复现时把词表放在仓库外的文件里：
+
+```sh
+FB_SENSITIVE_TERMS="$(cat ~/fb-sensitive-terms.txt)" go test ./internal/archtest -run TestNoSensitiveTerms -v
+```
+
+CI 从仓库 Secret `SENSITIVE_TERMS` 读取，未设置时构建失败；fork 和 Dependabot 的 PR 读不到 Secret，跳过该步骤，合并到 `master` 后仍会检查。更新词表用 `gh secret set SENSITIVE_TERMS < 词表文件`，整表覆盖。
+
 ## 需要外部环境的验证
 
 以下集成模拟测试无法替代，交付时说明哪些没有验证：

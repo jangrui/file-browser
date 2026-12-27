@@ -36,6 +36,19 @@ jobs:
       - name: Check whitespace errors
         if: github.event_name == 'pull_request'
         run: git diff --check "origin/${{ github.base_ref }}...HEAD"
+      # 禁词表放在仓库 Secret 中，日志会打码。fork 与 Dependabot 的 PR 拿不到 Secret，跳过本步。
+      - name: Check sensitive terms
+        if: >-
+          github.event_name != 'pull_request' ||
+          (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        env:
+          FB_SENSITIVE_TERMS: ${{ secrets.SENSITIVE_TERMS }}
+        run: |
+          if [ -z "$FB_SENSITIVE_TERMS" ]; then
+            echo "::error::仓库 Secret SENSITIVE_TERMS 未设置"
+            exit 1
+          fi
+          go test ./internal/archtest -run '^TestNoSensitiveTerms$' -count=1 -v
       - name: Validate build and deployment
         run: |
           make web-build
