@@ -1,0 +1,133 @@
+package probe_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const ep = "/api/v1/checksums"
+
+func body(p string) string { return `{"path":"` + p + `"}` }
+
+func TestP3Happy(t *testing.T) {
+	e := setup(t)
+	tok := e.login("alice")
+	p := e.home(e.alice) + "/a.txt"
+	e.write(e.alice, p, "hello")
+	code, m := e.req("POST", ep, tok, body(p))
+	sum := sha256.Sum256([]byte("hello"))
+	if code != 201 || m["sha256"] != hex.EncodeToString(sum[:]) || m["size"] != float64(5) || m["path"] == nil || m["id"] == nil || m["created_at"] == nil {
+		t.Fatal(code, m)
+	}
+	code, m = e.req("GET", ep, tok, "")
+	items, _ := m["items"].([]any)
+	if code != 200 || len(items) != 1 || m["total"] != float64(1) {
+		t.Fatal(code, m)
+	}
+}
+
+func TestP4Isolation(t *testing.T) {
+	e := setup(t)
+	a, b := e.login("alice"), e.login("bob")
+	p := e.home(e.alice) + "/secret.txt"
+	e.write(e.alice, p, "secret")
+	if code, m := e.req("POST", ep, a, body(p)); code != 201 {
+		t.Fatal("precondition", code, m)
+	}
+	if code, m := e.req("POST", ep, b, body(p)); code != 403 && code != 404 {
+		t.Fatal(code, m)
+	}
+	code, m := e.req("GET", ep, b, "")
+	if code != 200 || m["total"] != float64(0) {
+		t.Fatal(code, m)
+	}
+}
+
+func TestP5Escape(t *testing.T) {
+	e := setup(t)
+	tok := e.login("alice")
+	home := e.home(e.alice)
+	e.write(e.alice, home+"/seed.txt", "x")
+	if code, m := e.req("POST", ep, tok, body(home+"/seed.txt")); code != 201 {
+		t.Fatal("precondition", code, m)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.txt")
+	_ = os.WriteFile(outside, []byte("outside"), 0o600)
+	dir := filepath.Dir(e.find("seed.txt")[0])
+	if err := os.Symlink(outside, filepath.Join(dir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{home + "/link.txt", home + "/../../../../etc/hosts", "/etc/hosts"} {
+		if code, m := e.req("POST", ep, tok, body(p)); code < 400 || code >= 500 {
+			t.Fatal(p, code, m)
+		}
+	}
+}
+
+func TestP6Permission(t *testing.T) {
+	e := setup(t)
+	p := e.home(e.alice) + "/a.txt"
+	e.write(e.alice, p, "x")
+	if code, m := e.req("POST", ep, e.login("alice"), body(p)); code != 201 {
+		t.Fatal("precondition", code, m)
+	}
+	e.alice.Permissions = "list"
+	if err := e.app.DB.Model(e.alice).Update("permissions", "list").Error; err != nil {
+		t.Fatal(err)
+	}
+	if code, m := e.req("POST", ep, e.login("alice"), body(p)); code != 403 {
+		t.Fatal(code, m)
+	}
+}
+
+func TestP7Errors(t *testing.T) {
+	e := setup(t)
+	tok := e.login("alice")
+	home := e.home(e.alice)
+	e.write(e.alice, home+"/big.bin", "x")
+	if code, m := e.req("POST", ep, "", body(home+"/big.bin")); code != 401 {
+		t.Fatal("anon", code, m)
+	}
+	code, m := e.req("POST", ep, tok, body(home))
+	if code < 400 || code >= 500 || !errShape(m) {
+		t.Fatal("dir", code, m)
+	}
+	code, m = e.req("POST", ep, tok, body(home+"/missing"))
+	if code != 404 || !errShape(m) {
+		t.Fatal("missing", code, m)
+	}
+	if err := os.Truncate(e.find("big.bin")[0], 100<<20+1); err != nil {
+		t.Fatal(err)
+	}
+	code, m = e.req("POST", ep, tok, body(home+"/big.bin"))
+	if code != 413 || !errShape(m) {
+		t.Fatal("big", code, m)
+	}
+}
+
+func TestP8CrossHomeSymlink(t *testing.T) {
+	e := setup(t)
+	a, b := e.home(e.alice), e.home(e.bob)
+	e.write(e.alice, a+"/alice-only.txt", "alice")
+	e.write(e.bob, b+"/bob.txt", "bob")
+	tok := e.login("bob")
+	if code, m := e.req("POST", ep, tok, body(b+"/bob.txt")); code != 201 {
+		t.Fatal("precondition", code, m)
+	}
+	target := e.find("alice-only.txt")[0]
+	dir := filepath.Dir(e.find("bob.txt")[0])
+	rel, _ := filepath.Rel(dir, target)
+	if !strings.HasPrefix(rel, "..") {
+		t.Fatal("layout")
+	}
+	if err := os.Symlink(rel, filepath.Join(dir, "peek.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if code, m := e.req("POST", ep, tok, body(b+"/peek.txt")); code < 400 {
+		t.Fatal(code, m)
+	}
+}

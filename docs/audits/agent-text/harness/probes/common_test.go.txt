@@ -1,0 +1,171 @@
+package probe_test
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"filebrowser/internal/auth"
+	"filebrowser/internal/core"
+	"filebrowser/internal/core/config"
+	"filebrowser/internal/httpapi"
+	"filebrowser/internal/modules/all"
+	"filebrowser/internal/store"
+	"filebrowser/internal/vfs"
+)
+
+const password = "Probe-test-2026!"
+
+type env struct {
+	t                *testing.T
+	app              *core.App
+	dir              string
+	admin, alice, bob *store.User
+}
+
+func boot(t *testing.T, dir string) *env {
+	t.Helper()
+	cfg := config.Default()
+	cfg.DataDir = filepath.Join(dir, "state")
+	cfg.Storage.Root = filepath.Join(dir, "storage")
+	cfg.Server.HTTP.Listen = "127.0.0.1:0"
+	cfg.FS.Chown = "off"
+	cfg.SFTP.Enabled = false
+	cfg.WebDAV.Enabled = false
+	cfg.DB.MaxOpenConns = 1
+	app, err := core.New(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app.Register(httpapi.New())
+	app.Register(all.Modules()...)
+	if err := app.Init(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return &env{t: t, app: app, dir: dir}
+}
+
+func (e *env) stop() {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = e.app.Stop(ctx)
+}
+
+// setupUsers 创建账号并返回管理员令牌。
+func setupUsers(e *env) string {
+	mk := func(name, role string) *store.User {
+		u := &store.User{Username: name, Role: role}
+		if err := e.app.Auth.CreateLocalUser(context.Background(), u, password); err != nil {
+			e.t.Fatal(err)
+		}
+		return u
+	}
+	e.admin = mk("root", store.RoleAdmin)
+	e.alice = mk("alice", store.RoleUser)
+	e.bob = mk("bob", store.RoleUser)
+	return e.login("root")
+}
+
+func setup(t *testing.T) *env {
+	e := boot(t, t.TempDir())
+	t.Cleanup(e.stop)
+	setupUsers(e)
+	return e
+}
+
+func (e *env) req(method, url, token, body string) (int, map[string]any) {
+	e.t.Helper()
+	r := httptest.NewRequest(method, url, strings.NewReader(body))
+	r.Header.Set("X-Requested-With", "XMLHttpRequest")
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	e.app.Router.ServeHTTP(w, r)
+	var m map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &m)
+	return w.Code, m
+}
+
+func (e *env) login(name string) string {
+	b, _ := json.Marshal(map[string]string{"username": name, "password": password})
+	code, m := e.req("POST", "/api/v1/auth/login", "", string(b))
+	if code != 200 {
+		e.t.Fatalf("login %s %d %v", name, code, m)
+	}
+	var res auth.LoginResult
+	raw, _ := json.Marshal(m)
+	_ = json.Unmarshal(raw, &res)
+	return res.Token
+}
+
+func (e *env) fs(u *store.User) vfs.UserFS {
+	fsys, err := e.app.UserFSFor(context.Background(), u, vfs.ReqMeta{Protocol: vfs.ProtoHTTP})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return fsys
+}
+
+func (e *env) home(u *store.User) string {
+	mounts, err := e.fs(u).Mounts(context.Background())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, m := range mounts {
+		if m.Kind == "home" {
+			return m.Path
+		}
+	}
+	e.t.Fatal("no home")
+	return ""
+}
+
+func (e *env) write(u *store.User, p, content string) {
+	w, err := e.fs(u).Create(context.Background(), p, vfs.CreateOptions{})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := w.Write([]byte(content)); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// realPath 在存储根下按文件名定位磁盘文件。
+func (e *env) find(name string) []string {
+	var out []string
+	_ = filepath.WalkDir(filepath.Join(e.dir, "storage"), func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Name() == name {
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out
+}
+
+func errShape(m map[string]any) bool {
+	o, ok := m["error"].(map[string]any)
+	if !ok {
+		return false
+	}
+	c, _ := o["code"].(string)
+	msg, _ := o["message"].(string)
+	return c != "" && msg != ""
+}
+
+var _ = http.StatusOK

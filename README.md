@@ -61,7 +61,6 @@ SQLite 适合单机部署，数据库应存放在本地磁盘。多副本部署�
 - [功能清单](docs/FEATURES.md)
 - [部署与运维](docs/OPERATIONS.md)
 - [测试指南](docs/TESTING.md)
-- [参与贡献](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
 
 ## 许可证
