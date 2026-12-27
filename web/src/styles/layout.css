@@ -795,11 +795,6 @@ kbd {
   white-space: nowrap;
 }
 
-.environment-tag {
-  color: var(--fb-primary) !important;
-  background: var(--fb-primary-soft) !important;
-}
-
 .profile-button {
   display: flex;
   height: 36px;
@@ -870,7 +865,6 @@ kbd {
   }
 
   .topbar-context span,
-  .environment-tag,
   .desktop-action,
   .profile-button > span:not(.ant-avatar) {
     display: none;
