@@ -17,7 +17,7 @@ func TestAdminEditKeepsMembershipsAndFlags(t *testing.T) {
 	ctx := context.Background()
 	token := h.login(t, "root")
 
-	group := &store.Group{Name: "yunchi-meteo-ai", Source: store.SourceOIDC}
+	group := &store.Group{Name: "team-ai", Source: store.SourceOIDC}
 	if err := h.app.Store.CreateGroup(ctx, group); err != nil {
 		t.Fatal(err)
 	}

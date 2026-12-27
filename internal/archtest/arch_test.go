@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -268,4 +269,43 @@ func TestNoPrivateAddressesInDocsAndDeploy(t *testing.T) {
 			}
 		}
 	}, ".md", ".yml", ".yaml", ".example")
+}
+
+// 仓库是公开的：单位名、内部域名、人名、账号等不入库。禁词表本身同样敏感，只经
+// FB_SENSITIVE_TERMS 传入（每行一个词，不区分大小写），用法见 docs/TESTING.md。
+// 失败信息只给出位置和词的行号，不回显词本身，避免写进公开的构建日志。
+func TestNoSensitiveTerms(t *testing.T) {
+	var terms []string
+	for _, line := range strings.Split(os.Getenv("FB_SENSITIVE_TERMS"), "\n") {
+		terms = append(terms, strings.ToLower(strings.TrimSpace(line)))
+	}
+	if !slices.ContainsFunc(terms, func(s string) bool { return s != "" }) {
+		t.Skip("未设置 FB_SENSITIVE_TERMS")
+	}
+	// 只查会进入仓库的文件：已跟踪的，以及尚未忽略的新文件。
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	if err != nil {
+		t.Fatalf("git ls-files: %v", err)
+	}
+	check := func(where, text string) {
+		text = strings.ToLower(text)
+		for i, term := range terms {
+			if term != "" && strings.Contains(text, term) {
+				t.Errorf("%s 命中 FB_SENSITIVE_TERMS 第 %d 行的词", where, i+1)
+			}
+		}
+	}
+	for _, rel := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		check("文件名 "+rel, rel)
+		data, err := os.ReadFile(filepath.Join(root, rel))
+		if os.IsNotExist(err) {
+			continue // 工作区中已删除、尚未提交
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			check(rel+":"+strconv.Itoa(i+1), line)
+		}
+	}
 }
