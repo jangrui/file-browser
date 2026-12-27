@@ -364,9 +364,21 @@ func TestFileOperationsRespectPermissionsAndPreconditions(t *testing.T) {
 		t.Fatalf("占用文件锁失败: ok=%v err=%v", ok, err)
 	}
 	rec = h.request(t, http.MethodPut, "/api/v1/fs/content?"+query.Encode(), token, edit, map[string]string{"If-Match": "*"})
-	_ = lease.Unlock(context.Background())
 	if rec.Code != http.StatusLocked {
 		t.Fatalf("文件锁冲突应 423，实际 %d: %s", rec.Code, rec.Body.String())
+	}
+	setPerms := func(perms string) {
+		if err := h.app.DB.Model(member).Update("permissions", perms).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	before := member.Permissions
+	setPerms("download")
+	rec = h.request(t, http.MethodPut, "/api/v1/fs/content?"+query.Encode(), token, edit, map[string]string{"If-Match": "*"})
+	setPerms(before)
+	_ = lease.Unlock(context.Background())
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("无写权限时锁被占用应仍为 403，实际 %d: %s", rec.Code, rec.Body.String())
 	}
 	rec = h.request(t, http.MethodPut, "/api/v1/fs/content?path="+url.QueryEscape("/public/injected.txt"), token, edit, map[string]string{"If-Match": "*"})
 	if rec.Code != http.StatusForbidden && rec.Code != http.StatusNotFound {

@@ -651,6 +651,13 @@ func (m *Module) handleWriteContent(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, errs.BadRequest("虚拟目录不能作为文本保存"))
 		return
 	}
+	// 先查权限再取锁：无权写的请求不应占住文件锁，也不该用 423 探知他人正在保存。
+	for _, perm := range []vfs.Perm{vfs.PermUpload, vfs.PermOverwrite} {
+		if err := fsys.Check(r.Context(), p, perm, true); err != nil {
+			fail(w, r, err)
+			return
+		}
+	}
 	lockName := contentLockName(resolved.Mount.StorageID, resolved.BackendPath)
 	ran, err := m.app.Locker.WithLock(r.Context(), lockName, 30*time.Second, func(ctx context.Context) error {
 		current, err := fsys.Stat(ctx, resolved.VirtualPath)
