@@ -211,12 +211,7 @@ func (m *Module) publicationRetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	err := m.withUploadLease(r.Context(), id, func(ctx context.Context) error {
-		req := r.WithContext(ctx)
-		up, err := m.authorizedUpload(req, id)
-		if err != nil {
-			return err
-		}
+	err := m.withAuthorizedLease(r, id, func(ctx context.Context, up *Upload) error {
 		switch up.PublicationStatus {
 		case publicationPublished:
 			return nil
@@ -302,12 +297,7 @@ func (m *Module) terminate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	err := m.withUploadLease(r.Context(), id, func(ctx context.Context) error {
-		req := r.WithContext(ctx)
-		up, err := m.authorizedUpload(req, id)
-		if err != nil {
-			return err
-		}
+	err := m.withAuthorizedLease(r, id, func(ctx context.Context, up *Upload) error {
 		if up.Published {
 			return errs.Conflict("已完成的上传不能终止")
 		}
@@ -336,12 +326,7 @@ func (m *Module) terminate(w http.ResponseWriter, r *http.Request) {
 func (m *Module) appendUpload(r *http.Request, id string, body io.Reader, offset int64, finalLength *int64, checksumRaw string) (int64, bool, error) {
 	var newOffset int64
 	var complete bool
-	err := m.withUploadLease(r.Context(), id, func(ctx context.Context) error {
-		req := r.WithContext(ctx)
-		up, err := m.authorizedUpload(req, id)
-		if err != nil {
-			return err
-		}
+	err := m.withAuthorizedLease(r, id, func(ctx context.Context, up *Upload) error {
 		if up.Published {
 			return errs.Conflict("上传已完成")
 		}
@@ -376,7 +361,7 @@ func (m *Module) appendUpload(r *http.Request, id string, body io.Reader, offset
 			newOffset = up.Offset
 			return nil
 		}
-		n, done, err := m.writeAndCommit(ctx, req, up, body, checksumRaw)
+		n, done, err := m.writeAndCommit(ctx, r.WithContext(ctx), up, body, checksumRaw)
 		if err != nil {
 			return err
 		}
