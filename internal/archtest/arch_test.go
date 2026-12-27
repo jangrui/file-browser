@@ -276,7 +276,7 @@ func TestNoPrivateAddressesInDocsAndDeploy(t *testing.T) {
 // 失败信息只给出位置和词的行号，不回显词本身，避免写进公开的构建日志。
 func TestNoSensitiveTerms(t *testing.T) {
 	var terms []string
-	for _, line := range strings.Split(os.Getenv("FB_SENSITIVE_TERMS"), "\n") {
+	for _, line := range strings.Split(strings.TrimPrefix(os.Getenv("FB_SENSITIVE_TERMS"), "\ufeff"), "\n") {
 		terms = append(terms, strings.ToLower(strings.TrimSpace(line)))
 	}
 	if !slices.ContainsFunc(terms, func(s string) bool { return s != "" }) {
@@ -287,6 +287,15 @@ func TestNoSensitiveTerms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
+	// 路径本身可能含词，报位置前打码。
+	mask := func(path string) string {
+		for _, term := range terms {
+			if term != "" {
+				path = regexp.MustCompile("(?i)"+regexp.QuoteMeta(term)).ReplaceAllString(path, "***")
+			}
+		}
+		return path
+	}
 	check := func(where, text string) {
 		text = strings.ToLower(text)
 		for i, term := range terms {
@@ -296,7 +305,8 @@ func TestNoSensitiveTerms(t *testing.T) {
 		}
 	}
 	for _, rel := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
-		check("文件名 "+rel, rel)
+		shown := mask(rel)
+		check("文件名 "+shown, rel)
 		data, err := os.ReadFile(filepath.Join(root, rel))
 		if os.IsNotExist(err) {
 			continue // 工作区中已删除、尚未提交
@@ -305,7 +315,7 @@ func TestNoSensitiveTerms(t *testing.T) {
 			t.Fatal(err)
 		}
 		for i, line := range strings.Split(string(data), "\n") {
-			check(rel+":"+strconv.Itoa(i+1), line)
+			check(shown+":"+strconv.Itoa(i+1), line)
 		}
 	}
 }
