@@ -875,7 +875,7 @@ kbd {
   .topbar-context span,
   .environment-tag,
   .desktop-action,
-  .profile-button > span {
+  .profile-button > span:not(.ant-avatar) {
     display: none;
   }
 

@@ -87,26 +87,53 @@ function saveUpload(id: string, patch: Partial<TransferRecord> = {}): void {
   if (item) rememberUpload(id, { ...item, ...patch });
 }
 
-function credentialsHttpStack(): tus.HttpStack {
+// 429 在这一层按 Retry-After 原样重发：若交给 tus 处理，续传探测（HEAD）收到任何 4xx
+// 都会丢弃原上传并从零新建，大文件会反复重传而无法完成。
+function credentialsHttpStack(onThrottle: (seconds: number) => void): tus.HttpStack {
   const base = new tus.DefaultHttpStack({});
   return {
     getName: () => 'FileBrowserCredentialsHttpStack',
     createRequest(method: string, url: string): tus.HttpRequest {
-      const request = base.createRequest(method, url);
-      const underlying = request.getUnderlyingObject?.();
-      if (underlying instanceof XMLHttpRequest) {
-        underlying.withCredentials = true;
-      }
-      const send = request.send.bind(request);
-      request.send = async (body: unknown) => {
-        // 每次只校验当前分片，避免把整个文件读入浏览器内存。
-        if (method === 'PATCH' && body instanceof Blob && window.crypto?.subtle) {
-          const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await body.arrayBuffer()));
-          request.setHeader('Upload-Checksum', `sha256 ${btoa(String.fromCharCode(...digest))}`);
-        }
-        return send(body);
+      const headers = new Map<string, string>();
+      let onProgress: ((bytesSent: number) => void) | undefined;
+      let current = base.createRequest(method, url);
+      let timer: number | undefined;
+      let aborted = false;
+      return {
+        getMethod: () => method,
+        getURL: () => url,
+        setHeader: (name, value) => { headers.set(name, value); },
+        getHeader: (name) => headers.get(name),
+        setProgressHandler: (handler) => { onProgress = handler; },
+        getUnderlyingObject: () => current.getUnderlyingObject(),
+        abort: () => {
+          aborted = true;
+          window.clearTimeout(timer);
+          return current.abort();
+        },
+        send: async (body: unknown) => {
+          // 每次只校验当前分片，避免把整个文件读入浏览器内存。
+          if (method === 'PATCH' && body instanceof Blob && window.crypto?.subtle) {
+            const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', await body.arrayBuffer()));
+            headers.set('Upload-Checksum', `sha256 ${btoa(String.fromCharCode(...digest))}`);
+          }
+          for (;;) {
+            // 校验和计算或限流等待期间可能已暂停或取消；与中止的 XHR 一样不再回应。
+            if (aborted) return new Promise<tus.HttpResponse>(() => {});
+            current = base.createRequest(method, url);
+            const underlying = current.getUnderlyingObject?.();
+            if (underlying instanceof XMLHttpRequest) underlying.withCredentials = true;
+            headers.forEach((value, name) => current.setHeader(name, value));
+            if (onProgress) current.setProgressHandler(onProgress);
+            const response = await current.send(body);
+            if (response.getStatus() !== 429) return response;
+            const seconds = Math.max(1, Number(response.getHeader('Retry-After')) || 5);
+            onThrottle(seconds);
+            // 暂停或取消会清掉定时器，这个请求随之废弃。
+            await new Promise((resolve) => { timer = window.setTimeout(resolve, seconds * 1000); });
+          }
+        },
       };
-      return request;
     },
   };
 }
@@ -181,6 +208,11 @@ async function finishPublication(control: UploadControl, id: string, retry = fal
         status = await api.raw<PublicationStatus>(endpoint);
         consecutiveErrors = 0;
       } catch (reason) {
+        if (reason instanceof ApiError && reason.status === 429) {
+          store.update(id, { message: '请求过于频繁，稍后自动确认保存结果…' });
+          await new Promise((resolve) => window.setTimeout(resolve, 5000));
+          continue;
+        }
         consecutiveErrors += 1;
         if (!(reason instanceof ApiError) || ![0, 502, 503, 504].includes(reason.status) || consecutiveErrors >= 5) throw reason;
         store.update(id, { message: '连接中断，正在重新确认保存结果…' });
@@ -323,7 +355,9 @@ function registerCandidate(
     headers: {
       'X-Requested-With': 'XMLHttpRequest',
     },
-    httpStack: credentialsHttpStack(),
+    httpStack: credentialsHttpStack((seconds) => {
+      if (control.phase === 'active') store.update(id, { message: `请求过于频繁，${seconds} 秒后自动继续` });
+    }),
     removeFingerprintOnSuccess: false,
     storeFingerprintForResuming: true,
     onProgress: (bytesSent, bytesTotal) => {
