@@ -598,22 +598,19 @@ body.sidebar-resizing .app-workspace {
 .tree-mount-title {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
-  overflow: hidden;
-  align-items: baseline;
-  gap: 8px;
 }
 
 .tree-mount-title > span {
-  min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .tree-mount-title small {
-  flex: 0 0 auto;
-  max-width: 45%;
   overflow: hidden;
   color: var(--fb-text-sidebar-dim);
   font-size: var(--fb-text-2xs);
@@ -798,11 +795,6 @@ kbd {
   white-space: nowrap;
 }
 
-.environment-tag {
-  color: var(--fb-primary) !important;
-  background: var(--fb-primary-soft) !important;
-}
-
 .profile-button {
   display: flex;
   height: 36px;
@@ -873,7 +865,6 @@ kbd {
   }
 
   .topbar-context span,
-  .environment-tag,
   .desktop-action,
   .profile-button > span:not(.ant-avatar) {
     display: none;

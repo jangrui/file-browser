@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { CSSProperties } from 'react';
-import { Avatar, Badge, Button, Dropdown, Space, Tag } from 'antd';
+import { Avatar, Badge, Button, Dropdown, Space } from 'antd';
 import type { MenuProps } from 'antd';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -99,7 +99,6 @@ export default function AppShell() {
               </div>
             </div>
             <Space size={6} className="topbar-actions">
-              <Tag className="environment-tag" bordered={false}>企业工作区</Tag>
               <Button
                 type="text"
                 icon={<AppIcon name="cloudUpload" size="md" />}
