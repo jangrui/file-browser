@@ -526,7 +526,11 @@ func (m *Module) run(ctx context.Context, task *Task) {
 		m.fail(task, runErr)
 		return
 	}
-	m.complete(ctx, task)
+	result := map[string]any{}
+	if req.Type == TypeCopy && opts.CopyToDirectory {
+		result["target_directory"] = req.Dest
+	}
+	m.complete(ctx, task, result)
 }
 
 func (m *Module) runningTask(ctx context.Context, id string) *gorm.DB {
@@ -576,8 +580,10 @@ func (m *Module) advance(ctx context.Context, task *Task) error {
 	return nil
 }
 
-func (m *Module) complete(ctx context.Context, task *Task) {
-	b, _ := json.Marshal(map[string]any{"type": task.Type, "progress": task.Progress, "total": task.Total})
+// complete 把任务置为成功；result 是类型专有字段，通用字段在此补齐。
+func (m *Module) complete(ctx context.Context, task *Task, result map[string]any) {
+	result["type"], result["progress"], result["total"] = task.Type, task.Progress, task.Total
+	b, _ := json.Marshal(result)
 	res := m.runningTask(ctx, task.ID).
 		Updates(map[string]any{"status": StatusCompleted, "result": string(b), "error": ""})
 	if res.Error != nil {

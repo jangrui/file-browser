@@ -84,6 +84,14 @@ func TestTaskLifecycleAndIsolation(t *testing.T) {
 	if content(t, ufs, path.Join(dest, "nested", "b.txt")) != "beta" {
 		t.Fatal("递归复制内容不正确")
 	}
+	into, intoOut := jsonRequest(t, app, server, identity, http.MethodPost, "/api/v1/tasks",
+		fmt.Sprintf(`{"type":"copy","sources":[%q],"dest":%q,"options":{"copy_to_directory":true}}`, path.Join(src, "a.txt"), path.Join(dest, "nested")))
+	defer into.Body.Close()
+	intoID, _ := intoOut["id"].(string)
+	// 任务面板靠 target_directory 给出「打开目标目录」入口。
+	if got := waitStatus(t, app, intoID, StatusCompleted).Result; !strings.Contains(got, `"target_directory":"`+path.Join(dest, "nested")+`"`) {
+		t.Fatalf("复制到目录的结果缺少目标目录: %s", got)
+	}
 	otherResp, otherOut := jsonRequest(t, app, server, otherIdentity, http.MethodGet, "/api/v1/tasks/"+taskID, "")
 	defer otherResp.Body.Close()
 	if otherResp.StatusCode != http.StatusNotFound {
