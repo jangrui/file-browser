@@ -132,7 +132,7 @@
   .public-share-page .crumb-button,
   .share-access .ant-btn,
   .share-access .ant-input-affix-wrapper,
-  .share-access input.ant-input {
+  .share-access input.ant-input:not(.ant-input-affix-wrapper input) {
     min-height: var(--fb-touch-size);
   }
 

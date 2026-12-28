@@ -81,7 +81,7 @@ code,
   z-index: 9999;
   padding: 10px 14px;
   color: var(--fb-text-on-primary);
-  background: var(--fb-primary-deep);
+  background: var(--fb-primary);
   border-radius: 0 0 var(--fb-radius-md) var(--fb-radius-md);
   transition: top var(--fb-duration-fast) var(--fb-ease-standard);
 }

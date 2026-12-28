@@ -31,26 +31,54 @@ function validHexColor(color?: string): string | null {
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : null;
 }
 
-function luminance(hex: string): number {
+function channels(hex: string): number[] {
   const full = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex;
-  const [r, g, b] = [1, 3, 5].map((start) => {
-    const channel = Number.parseInt(full.slice(start, start + 2), 16) / 255;
+  return [1, 3, 5].map((start) => Number.parseInt(full.slice(start, start + 2), 16));
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((value) => {
+    const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// 品牌主色写到根节点；深色底上看不清的深色主色回退到默认值。
-export function applyPrimaryColor(root: HTMLElement, color: string | undefined, isDark: boolean) {
+// antd 要能解析的色值，所以在这里混色而不是用 color-mix()。
+function mix(hex: string, target: 0 | 255, weight: number): string {
+  const mixed = channels(hex).map((value) => Math.round(value * (1 - weight) + target * weight));
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+// 由品牌主色推出整组主色变量；返回 null 表示沿用默认令牌。
+export function primaryPalette(color: string | undefined, isDark: boolean) {
   const valid = validHexColor(color);
-  const usable = valid && !(isDark && luminance(valid) < 0.08) ? valid : null;
-  if (usable) {
-    root.style.setProperty('--fb-primary', usable);
-    // 按对比度选主色上的文字颜色。
-    root.style.setProperty('--fb-text-on-primary', luminance(usable) > 0.3 ? '#171717' : '#ffffff');
-  } else {
-    root.style.removeProperty('--fb-primary');
-    root.style.removeProperty('--fb-text-on-primary');
+  // 深色底上看不清的深色主色回退到默认值。
+  if (!valid || (isDark && luminance(valid) < 0.08)) return null;
+  const light = luminance(valid) > 0.3;
+  const hover = mix(valid, light ? 0 : 255, 0.12);
+  // 文字和链接要比按钮底色有更高对比度。
+  const text = isDark ? mix(valid, 255, 0.45) : light ? mix(valid, 0, 0.45) : valid;
+  return {
+    primary: valid,
+    'primary-hover': hover,
+    'primary-deep': valid,
+    'primary-soft': `${mix(valid, 0, 0)}1f`,
+    'primary-text': text,
+    'primary-ring': text,
+    'text-on-primary': light ? '#171717' : '#ffffff',
+  };
+}
+
+const PRIMARY_VARS = [
+  'primary', 'primary-hover', 'primary-deep', 'primary-soft', 'primary-text', 'primary-ring', 'text-on-primary',
+] as const;
+
+function applyPrimaryColor(root: HTMLElement, color: string | undefined, isDark: boolean) {
+  const palette = primaryPalette(color, isDark);
+  for (const name of PRIMARY_VARS) {
+    if (palette) root.style.setProperty(`--fb-${name}`, palette[name]);
+    else root.style.removeProperty(`--fb-${name}`);
   }
 }
 
@@ -104,6 +132,8 @@ function readThemeTokens(root: HTMLElement) {
         borderColor: css('border-subtle'),
         headerSplitColor: 'transparent',
       },
+      // 默认白色的选中日期文字在浅色主色上看不见。
+      DatePicker: { colorTextLightSolid: css('text-on-primary') },
       Modal: { titleFontSize: Number.parseInt(css('text-lg'), 10) },
     },
   };

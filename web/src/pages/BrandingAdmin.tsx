@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Alert, Button, Checkbox, ConfigProvider, Form, Input, Segmented, Space, Switch } from 'antd';
+import { useState } from 'react';
+import { Alert, App as AntApp, Button, Checkbox, ConfigProvider, Form, Input, Segmented, Space, Switch } from 'antd';
 import { api } from '../api/client';
 import { BrandMark } from '../components/ui/BrandMark';
 import { formatError, useFeedback } from '../hooks/useFeedback';
 import { useSession } from '../store/session';
+import { primaryPalette, useResolvedTheme } from '../theme/ThemeProvider';
 import type { Branding } from '../types';
 import '../styles/pages-branding.css';
 
@@ -48,10 +49,6 @@ function useBrandingDraft(fields: Field[]) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setDraft(toDraft(branding));
-  }, [branding]);
-
   const saved = toDraft(branding);
   const changed = fields.filter((field) => draft[field] !== saved[field]);
 
@@ -63,12 +60,14 @@ function useBrandingDraft(fields: Field[]) {
     setError(null);
     try {
       await task();
+      await refreshInfo();
+      setDraft(toDraft(useSession.getState().info?.branding));
       feedback.success(done);
     } catch (reason) {
       setError(formatError(reason));
+      // 保留草稿方便重试；已写入的部分重新读取后生效。
+      await refreshInfo().catch(() => undefined);
     } finally {
-      // 部分写入失败时也重新读取，页面显示服务端的实际值。
-      await refreshInfo().catch((reason) => setError(formatError(reason)));
       setSaving(false);
     }
   }
@@ -97,13 +96,22 @@ function useBrandingDraft(fields: Field[]) {
 }
 
 function Actions({ state, invalid }: { state: ReturnType<typeof useBrandingDraft>; invalid?: boolean }) {
+  const { modal } = AntApp.useApp();
+  const confirmReset = () => modal.confirm({
+    title: '恢复本页默认设置？',
+    content: '本页已保存的设置会被清除，回到部署配置的默认值。',
+    okText: '恢复默认',
+    cancelText: '取消',
+    onOk: state.reset,
+  });
+
   return (
     <Space wrap className="branding-actions">
       <Button type="primary" loading={state.saving} disabled={!state.dirty || invalid} onClick={() => void state.save()}>
         保存
       </Button>
       <Button disabled={!state.dirty || state.saving} onClick={state.revert}>撤销修改</Button>
-      <Button type="text" disabled={state.saving} onClick={() => void state.reset()}>恢复默认</Button>
+      <Button type="text" disabled={state.saving} onClick={confirmReset}>恢复默认</Button>
     </Space>
   );
 }
@@ -112,7 +120,12 @@ export function AppearancePanel() {
   const state = useBrandingDraft(APPEARANCE_FIELDS);
   const { draft } = state;
   const invalid = Boolean(draft.primary_color) && !HEX.test(draft.primary_color);
-  const preview = !invalid && draft.primary_color ? draft.primary_color : undefined;
+  const isDark = useResolvedTheme() === 'dark';
+  // 预览与实际生效用同一套推导；空值显示当前主题的默认主色。
+  const palette = primaryPalette(invalid ? '' : draft.primary_color, isDark);
+  const primary = palette?.primary ?? (isDark ? '#ededec' : '#262626');
+  const onPrimary = palette?.['text-on-primary'] ?? (isDark ? '#171717' : '#ffffff');
+  const linkColor = palette?.['primary-text'] ?? primary;
 
   return (
     <div className="branding-page">
@@ -161,7 +174,11 @@ export function AppearancePanel() {
         </Form>
         <section className="branding-preview" aria-label="实时预览">
           <span className="branding-preview-label">实时预览</span>
-          <ConfigProvider theme={{ token: preview ? { colorPrimary: preview } : {} }}>
+          <ConfigProvider theme={{
+            token: { colorPrimary: primary, colorLink: linkColor },
+            components: { Button: { primaryColor: onPrimary, colorPrimaryHover: palette?.['primary-hover'] ?? primary } },
+          }}
+          >
             <div className="appearance-sample">
               <Space wrap>
                 <Button type="primary">主要操作</Button>

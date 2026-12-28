@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Alert, Button, Result, Tag } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageHeading } from '../components/Common';
@@ -70,6 +70,12 @@ export default function AdminPage() {
     navigate(next === 'overview' ? '/admin' : `/admin/${next}`);
   }
 
+  const navRef = useRef<HTMLElement>(null);
+  // 导航比视口高时，让当前项保持可见。
+  useEffect(() => {
+    navRef.current?.querySelector('button.active')?.scrollIntoView({ block: 'nearest' });
+  }, [section]);
+
   const grouped = useMemo(() => {
     const groups = new Map<string, typeof navItems>();
     for (const item of navItems) {
@@ -98,7 +104,7 @@ export default function AdminPage() {
         description="管理身份、存储、外观、安全与自动化。"
       />
       <div className="admin-layout">
-        <nav className="admin-nav" aria-label="管理功能">
+        <nav ref={navRef} className="admin-nav" aria-label="管理功能">
           {grouped.map(([group, items]) => (
             <div className="admin-nav-group" key={group}>
               <span>{group}</span>

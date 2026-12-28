@@ -93,9 +93,21 @@
 - 角色检查：管理员可见桌面与移动端系统管理入口；普通用户桌面和移动端均不显示系统管理；普通用户直接访问 `/admin` 显示权限拒绝。
 - 截图位于 `.runtime/coss-review/`，包含 `compare-before-login-*`、`compare-before-files-*` 与 `compare-after-login-*`、`compare-after-files-*`、`compare-after-mobile-name-dialog.png`。这些目录被 Git 忽略，交付时随报告附上。
 
-## 当前基线差异与后续决策
+## 方向确认后的推广
 
-- `79b452e` 的管理导航只有总览、用户、用户组、存储、挂载、平台设置、安全策略、审计日志、OIDC、事件规则、数据归集、邮件入库、集群和配额，没有独立的“外观”和“品牌”子页。现有账号页只有“工作台外观与无障碍偏好”，不是系统管理下的外观页。
-- `system/info` 的品牌字段只有 `name`、`logo_url`、`favicon_url`、`primary_color`、`footer`、`login_notice`。没有独立的副标题、登录页标题、登录页说明字段，也没有服务端实时预览接口。若坚持保留用户描述中的这些能力，需要先确认是否允许增加后端品牌字段与保存接口，并单独评估兼容性。
-- 登录页和文件空间的视觉方向需要确认后再推广到分享管理、回收站、账号与安全、系统管理全部子页及公开分享页。
-- 本轮只覆盖本地账号登录、文件空间和角色可见性，不替代 OIDC、MFA、外部存储、对象存储和集群环境验证。
+视觉方向确认为中性黑主色。分享管理、回收站、账号与安全、公开分享页和系统管理各子页沿用同一套令牌；宽度小于 768px 时列表表格把次要列并到首列下方，弹窗贴底显示。
+
+系统管理新增两个子页，写入沿用管理员设置接口 `/admin/settings`，清空的项删除设置键并回到部署配置默认值。
+
+| 子页 | 设置项 |
+| --- | --- |
+| 外观 | `branding.primary_color`、`branding.default_theme` |
+| 品牌 | `branding.name`、`subtitle`、`logo_url`、`favicon_url`、`login_title`、`login_description`、`login_notice`、`footer` |
+
+其中 `subtitle`、`login_title`、`login_description`、`default_theme` 为新增字段，可在部署配置的 `branding` 段给默认值，并由 `/system/info` 返回。用户自己选过的主题优先于默认主题。
+
+## 遗留
+
+- 单项 JSON 配置读取失败后编辑框仍为 `{}`，此时保存会提交空对象。基线已有。
+- 公开分享页目录读取失败后的“重试”在第 1 页时不会重新请求。基线已有。
+- 单点登录跳转、两步验证、外部存储与集群环境未实测；移动端只用浏览器模拟，未上真机。

@@ -108,7 +108,7 @@
 .color-options span {
   width: 14px;
   height: 14px;
-  border: 1px solid var(--fb-border);
+  border: 1px solid var(--fb-text-muted);
   border-radius: 50%;
 }
 
