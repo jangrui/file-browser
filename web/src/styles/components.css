@@ -791,3 +791,81 @@
     padding: 24px 10px;
   }
 }
+
+/* 深色主题的主色是浅色，勾号和开关滑块要反过来用深色。 */
+[data-theme='dark'] .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: var(--fb-text-on-primary);
+}
+
+[data-theme='dark'] .ant-checkbox-indeterminate .ant-checkbox-inner::after {
+  background-color: var(--fb-text-primary);
+}
+
+[data-theme='dark'] .ant-switch-checked .ant-switch-handle::before {
+  background: var(--fb-text-on-primary);
+}
+
+/* 全站弹窗、表单与卡片的统一规则 */
+.content-card {
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  .page-body {
+    padding: var(--fb-space-3);
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--fb-space-3);
+  }
+
+  .ant-modal-root .ant-modal-wrap .ant-modal {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    transform-origin: bottom center !important;
+  }
+
+  .ant-modal-root .ant-modal .ant-modal-content {
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding-bottom: max(var(--fb-space-6), env(safe-area-inset-bottom));
+    border-radius: var(--fb-radius-xl) var(--fb-radius-xl) 0 0;
+  }
+
+  .app-main .ant-btn,
+  .app-main .ant-input-affix-wrapper,
+  .app-main .ant-input-number,
+  .app-main .ant-select-single,
+  .app-main .ant-picker,
+  .ant-modal .ant-btn,
+  .ant-modal .ant-input-affix-wrapper,
+  .ant-modal .ant-input-number,
+  .ant-modal .ant-select-single,
+  .ant-modal .ant-picker,
+  .app-main input.ant-input,
+  .ant-modal input.ant-input,
+  .app-main .ant-tabs-tab {
+    min-height: var(--fb-touch-size);
+  }
+
+  .app-main .ant-btn-icon-only,
+  .ant-modal .ant-btn-icon-only {
+    min-width: var(--fb-touch-size);
+  }
+
+  .app-main input,
+  .app-main textarea,
+  .ant-modal input,
+  .ant-modal textarea {
+    font-size: var(--fb-text-lg) !important;
+  }
+}

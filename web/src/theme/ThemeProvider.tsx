@@ -5,6 +5,9 @@ import zhCN from 'antd/es/locale/zh_CN';
 import { usePreferences } from '../store/preferences';
 import { useSession } from '../store/session';
 
+type SeedToken = Parameters<typeof antdTheme.defaultAlgorithm>[0];
+type MapToken = ReturnType<typeof antdTheme.defaultAlgorithm>;
+
 function useSystemDarkMode(): boolean {
   const [systemDark, setSystemDark] = useState(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -28,6 +31,29 @@ function validHexColor(color?: string): string | null {
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : null;
 }
 
+function luminance(hex: string): number {
+  const full = hex.length === 4 ? hex.replace(/[0-9a-f]/gi, '$&$&') : hex;
+  const [r, g, b] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(full.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// 品牌主色写到根节点；深色底上看不清的深色主色回退到默认值。
+export function applyPrimaryColor(root: HTMLElement, color: string | undefined, isDark: boolean) {
+  const valid = validHexColor(color);
+  const usable = valid && !(isDark && luminance(valid) < 0.08) ? valid : null;
+  if (usable) {
+    root.style.setProperty('--fb-primary', usable);
+    // 按对比度选主色上的文字颜色。
+    root.style.setProperty('--fb-text-on-primary', luminance(usable) > 0.3 ? '#171717' : '#ffffff');
+  } else {
+    root.style.removeProperty('--fb-primary');
+    root.style.removeProperty('--fb-text-on-primary');
+  }
+}
+
 export function useResolvedTheme(): 'light' | 'dark' {
   const themeMode = usePreferences((state) => state.themeMode);
   const systemDark = useSystemDarkMode();
@@ -39,6 +65,7 @@ function readThemeTokens(root: HTMLElement) {
   const css = (name: string) => styles.getPropertyValue(`--fb-${name}`).trim();
 
   return {
+    primaryHover: css('primary-hover'),
     token: {
       colorPrimary: css('primary'),
       colorInfo: css('info'),
@@ -69,7 +96,7 @@ function readThemeTokens(root: HTMLElement) {
       boxShadowSecondary: css('shadow-md'),
     },
     components: {
-      Button: { fontWeight: Number(css('weight-medium')) },
+      Button: { fontWeight: Number(css('weight-medium')), primaryColor: css('text-on-primary') },
       Table: {
         headerBg: css('bg-surface-subtle'),
         headerColor: css('text-muted'),
@@ -86,7 +113,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolvedTheme = useResolvedTheme();
   const reducedMotion = usePreferences((state) => state.reducedMotion);
   const brandingColor = useSession((state) => state.info?.branding?.primary_color);
-  const customPrimary = validHexColor(brandingColor);
   const isDark = resolvedTheme === 'dark';
   const [themeTokens, setThemeTokens] = useState(() => readThemeTokens(document.documentElement));
 
@@ -97,21 +123,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (reducedMotion) root.dataset.reducedMotion = 'true';
     else delete root.dataset.reducedMotion;
 
-    if (customPrimary) {
-      root.style.setProperty('--fb-primary', customPrimary);
-    } else {
-      root.style.removeProperty('--fb-primary');
-    }
+    applyPrimaryColor(root, brandingColor, resolvedTheme === 'dark');
 
     const nextTokens = readThemeTokens(root);
     document.querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', nextTokens.token.colorBgLayout);
     setThemeTokens(nextTokens);
-  }, [customPrimary, reducedMotion, resolvedTheme]);
+  }, [brandingColor, reducedMotion, resolvedTheme]);
 
   const themeConfig = useMemo(() => ({
     cssVar: true,
-    algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+    // antd 的深色算法会把主色再压暗，这里按令牌原值覆盖回来。
+    algorithm: isDark
+      ? [antdTheme.darkAlgorithm, (seed: SeedToken, map?: MapToken) => ({
+        ...(map as MapToken),
+        colorPrimary: seed.colorPrimary,
+        colorPrimaryHover: themeTokens.primaryHover,
+        colorPrimaryActive: themeTokens.primaryHover,
+      })]
+      : antdTheme.defaultAlgorithm,
     token: { ...themeTokens.token, motion: !reducedMotion },
     components: themeTokens.components,
   }), [isDark, reducedMotion, themeTokens]);
