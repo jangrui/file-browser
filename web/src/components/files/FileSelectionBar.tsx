@@ -24,7 +24,7 @@ export function FileSelectionBar({
 
   return (
     <div className="selection-bar" role="status" aria-live="polite">
-      <strong>已选择 {count} 项（可拖拽到目标文件夹移动）</strong>
+      <strong>已选择 {count} 项<span className="selection-hint">（可拖拽到目标文件夹移动）</span></strong>
       <Space wrap size={4}>
         <Button size="small" type="text" icon={<AppIcon name="copy" size="sm" />} onClick={onCopy}>复制</Button>
         <Button size="small" type="text" icon={<AppIcon name="move" size="sm" />} disabled={readOnly} onClick={onMove}>移动</Button>

@@ -85,15 +85,6 @@ import {
 
 export type IconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
-const SIZE_MAP: Record<IconSize, number> = {
-  xs: 12,
-  sm: 14,
-  md: 16,
-  lg: 18,
-  xl: 24,
-  '2xl': 36,
-};
-
 /**
  * 统一图标注册表：全项目统一使用 @ant-design/icons 的 Outlined 线性风格图标，
  * 避免混用 Filled/TwoTone/Emoji 或自绘字符。
@@ -207,7 +198,7 @@ export function AppIcon({
   style?: CSSProperties;
 }) {
   const Component = ICONS[name];
-  const fontSize = typeof size === 'number' ? size : SIZE_MAP[size];
+  const fontSize = typeof size === 'number' ? size : `var(--fb-icon-${size})`;
   return (
     <Component
       spin={spin}

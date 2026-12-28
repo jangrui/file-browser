@@ -1,0 +1,180 @@
+/* 账号与安全、公开分享页：覆盖 pages.css 中的旧规则。 */
+
+.account-page .content-card,
+.public-share-page .public-header,
+.public-share-page .public-workspace {
+  box-shadow: none;
+}
+
+.account-page .account-grid {
+  gap: var(--fb-space-3);
+}
+
+.account-page .account-grid .ant-card,
+.account-page .quota-group-grid .ant-card {
+  min-width: 0;
+  background: var(--fb-bg-surface);
+  border: 1px solid var(--fb-border);
+}
+
+.account-page .identity-card .ant-card-body > div:last-child,
+.account-page .security-summary .ant-descriptions-item-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-page .identity-card p,
+.account-page .quota-heading span,
+.account-page .security-panel-head p,
+.account-page .security-summary .ant-descriptions-item-label,
+.account-page .security-summary .ant-descriptions-item-content,
+.account-page .quota-metric > span,
+.account-page .quota-metric small,
+.account-page .secret-field > span,
+.account-page .mfa-status-strip {
+  font-size: var(--fb-text-sm);
+}
+
+.account-page .security-panel-head h2 {
+  font-size: var(--fb-text-lg);
+  font-weight: var(--fb-weight-semibold);
+}
+
+.account-page .recovery-grid code {
+  overflow-wrap: anywhere;
+}
+
+.account-page .account-row-meta {
+  display: block;
+  margin-top: var(--fb-space-1);
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+  line-height: var(--fb-line-body);
+  overflow-wrap: anywhere;
+}
+
+/* 公开分享页 */
+.share-access .login-card-heading h1.ant-typography,
+.public-share-page .shared-single-file h1 {
+  overflow-wrap: anywhere;
+}
+
+.share-access .login-card-heading .ant-typography {
+  margin: 0 0 var(--fb-space-2);
+}
+
+.share-access .login-card-heading h1.ant-typography {
+  margin-bottom: var(--fb-space-1);
+}
+
+.share-access .ant-tag {
+  max-width: 100%;
+  margin: 0;
+  white-space: normal;
+}
+
+.share-access .ant-form-item-extra {
+  overflow-wrap: anywhere;
+}
+
+.share-access .otp-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.public-share-page .public-header .public-brand,
+.public-share-page .shared-single-file .ant-card-body > div {
+  min-width: 0;
+}
+
+.public-share-page .public-brand strong {
+  font-size: var(--fb-text-md);
+  overflow-wrap: anywhere;
+}
+
+.public-share-page .public-brand small,
+.public-share-page .public-footer .ant-typography {
+  font-size: var(--fb-text-sm);
+}
+
+.public-share-page .public-file-header .ant-breadcrumb {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.public-share-page .public-row-meta {
+  display: block;
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+}
+
+/* 紧凑布局：名称与次要信息上下排列，图标跨两行。 */
+@media (max-width: 767px) {
+  .public-share-page .public-file-name {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--fb-space-2);
+    width: 100%;
+    text-align: left;
+  }
+
+  .public-share-page .public-file-name > :first-child {
+    grid-row: span 2;
+  }
+
+  .account-page .ant-tabs-tab,
+  .account-page .ant-tabs-nav-more,
+  .account-page .ant-pagination > li,
+  .account-page .ant-segmented-item-label,
+  .public-share-page .ant-pagination > li,
+  .public-share-page .ant-pagination .ant-select-single,
+  .public-share-page .ant-btn,
+  .public-share-page .file-name-button,
+  .public-share-page .crumb-button,
+  .share-access .ant-btn,
+  .share-access .ant-input-affix-wrapper,
+  .share-access input.ant-input:not(.ant-input-affix-wrapper input) {
+    min-height: var(--fb-touch-size);
+  }
+
+  .account-page .ant-tabs-nav-more,
+  .account-page .ant-pagination > li,
+  .public-share-page .ant-pagination > li,
+  .public-share-page .ant-btn-icon-only,
+  .public-share-page .crumb-button,
+  .share-access .ant-btn-icon-only {
+    min-width: var(--fb-touch-size);
+  }
+
+  .account-page .ant-segmented-item-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 开关外观不变，只扩大可点区域。 */
+  .account-page .ant-switch::after {
+    position: absolute;
+    inset: -11px 0;
+    content: '';
+  }
+
+  .public-share-page .ant-pagination {
+    display: flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .public-share-page input,
+  .share-access input {
+    font-size: var(--fb-text-lg) !important;
+  }
+
+  .share-access .otp-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .share-access .otp-row > .ant-btn {
+    margin-top: calc(-1 * var(--fb-space-2));
+    margin-bottom: var(--fb-space-4);
+  }
+}

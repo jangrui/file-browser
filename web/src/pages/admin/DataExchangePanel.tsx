@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { api } from '../../api/client';
-import { PageHeading } from '../../components/Common';
+import { EmptyBlock, PageHeading } from '../../components/Common';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { useFeedback } from '../../hooks/useFeedback';
 import type { JsonRecord } from '../../types';
 import { formatBytes, formatDate } from '../../utils';
+import { stackColumns, useCompact } from './common';
 
 interface ExchangeJob extends JsonRecord {
   id: number;
@@ -56,6 +57,8 @@ function statusTag(status?: string) {
 
 export default function DataExchangePanel() {
   const feedback = useFeedback();
+  const compact = useCompact();
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [jobs, setJobs] = useState<ExchangeJob[]>([]);
   const [users, setUsers] = useState<Array<{ value: number; label: string }>>([]);
   const [loading, setLoading] = useState(false);
@@ -126,8 +129,10 @@ export default function DataExchangePanel() {
 
   async function history(job: ExchangeJob) {
     setSelected(job); setSelectedRun(undefined); setItems([]);
+    setHistoryLoading(true);
     try { setRuns((await api.adminList<ExchangeRun>(`data-exchange/jobs/${job.id}/runs`)).items); }
     catch (reason) { feedback.error(reason, '读取归集记录失败'); }
+    finally { setHistoryLoading(false); }
   }
 
   async function retry(runId: number) {
@@ -149,7 +154,6 @@ export default function DataExchangePanel() {
     <div>
       <PageHeading
         level="section"
-        eyebrow="DATA EXCHANGE"
         title="数据归集"
         description="将个人或用户组数据归集到另一实例，保存文件版本与完整性校验回执。"
         actions={(
@@ -159,22 +163,24 @@ export default function DataExchangePanel() {
           </Space>
         )}
       />
-      {error ? <Alert type="error" showIcon message="无法读取归集任务" description={error} className="section-alert" /> : null}
+      {error ? <Alert type="error" showIcon message="无法读取归集任务" description={error} className="section-alert" action={<Button size="small" onClick={() => void refresh()}>重试</Button>} /> : null}
       <Table<ExchangeJob>
         rowKey="id"
         dataSource={jobs}
         loading={loading}
-        scroll={{ x: 1050 }}
-        columns={[
+        scroll={compact ? undefined : { x: 1050 }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : '尚未创建归集任务'} /> }}
+        columns={stackColumns<ExchangeJob>([
           { title: '任务', dataIndex: 'name', width: 160, render: (_, job) => <Space direction="vertical" size={2}><strong>{job.name}</strong><Tag>{job.enabled ? '已启用' : '已停用'}</Tag></Space> },
           { title: '来源', dataIndex: 'source_root', width: 230, ellipsis: true },
           { title: '归档位置', width: 260, ellipsis: true, render: (_, job) => <span title={`${job.target_base_url}${job.target_root}`}>{job.target_base_url}<br />{job.target_root}</span> },
           { title: '最近结果', dataIndex: 'last_status', width: 120, render: statusTag },
           { title: '计划（UTC）', dataIndex: 'cron', width: 140, render: (value) => value || '手动执行' },
           { title: '操作', width: 240, render: (_, job) => <Space wrap><Button size="small" onClick={() => edit(job)}>编辑</Button><Button size="small" disabled={!job.enabled} onClick={() => void run(job)}>立即归集</Button><Button size="small" onClick={() => void history(job)}>记录</Button></Space> },
-        ]}
+        ], compact)}
       />
       <Modal
+        rootClassName="admin-modal"
         title={editing ? '编辑归集任务' : '新建归集任务'}
         open={editing !== undefined}
         onCancel={() => setEditing(undefined)}
@@ -203,7 +209,7 @@ export default function DataExchangePanel() {
           </> : null}
         </Form>
       </Modal>
-      <Drawer title={`${selected?.name || ''} · 归集记录`} open={Boolean(selected)} onClose={() => setSelected(null)} width="min(1100px, 95vw)">
+      <Drawer rootClassName="admin-drawer" title={`${selected?.name || ''} · 归集记录`} open={Boolean(selected)} onClose={() => setSelected(null)} width="min(1100px, 95vw)">
         {selected ? (
           <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => void history(selected)} style={{ marginBottom: 16 }}>
             刷新记录
@@ -213,12 +219,14 @@ export default function DataExchangePanel() {
           rowKey="id"
           dataSource={runs}
           size="small"
-          columns={[
+          loading={historyLoading}
+          locale={{ emptyText: <EmptyBlock description="暂无归集记录" /> }}
+          columns={stackColumns<ExchangeRun>([
             { title: '执行时间', dataIndex: 'created_at', render: formatDate },
             { title: '结果', dataIndex: 'status', render: statusTag },
             { title: '已校验 / 总数', render: (_, entry) => `${entry.verified_items} / ${entry.total_items}` },
             { title: '操作', render: (_, entry) => <Space><Button size="small" onClick={() => void details(entry.id)}>校验清单</Button>{['failed', 'partial'].includes(entry.status) ? <Button size="small" onClick={() => void retry(entry.id)}>重试</Button> : null}</Space> },
-          ]}
+          ], compact)}
         />
         {selectedRun ? (
           <>
@@ -227,15 +235,16 @@ export default function DataExchangePanel() {
               rowKey="id"
               dataSource={items}
               size="small"
-              scroll={{ x: 800 }}
-              columns={[
+              scroll={compact ? undefined : { x: 800 }}
+              locale={{ emptyText: <EmptyBlock description="本次执行没有文件回执" /> }}
+              columns={stackColumns<ExchangeItem>([
                 { title: '源文件', dataIndex: 'source_path', ellipsis: true, width: 230 },
                 { title: '归档文件', dataIndex: 'target_path', ellipsis: true, width: 250 },
                 { title: '大小', dataIndex: 'size', render: formatBytes, width: 100 },
                 { title: '校验', dataIndex: 'verified', render: (value) => <Tag color={value ? 'success' : 'default'}>{value ? '一致' : '未完成'}</Tag>, width: 90 },
                 { title: 'SHA-256', dataIndex: 'sha256', ellipsis: true, width: 200, render: (value) => <Typography.Text copyable={Boolean(value)}>{value || '—'}</Typography.Text> },
                 { title: '失败原因', dataIndex: 'error', ellipsis: true, width: 200 },
-              ]}
+              ], compact)}
             />
           </>
         ) : null}

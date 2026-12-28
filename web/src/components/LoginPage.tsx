@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Card, Divider, Form, Input, Space, Typography } from 'antd';
+import { Alert, Button, Card, Divider, Form, Input, Typography } from 'antd';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { formatError, useFeedback } from '../hooks/useFeedback';
@@ -69,39 +69,24 @@ export default function LoginPage() {
 
   return (
     <main className="login-page fb-fade-enter">
-      <section className="login-intro">
+      <div className="login-theme-corner">
+        <ThemeSwitcher showLabel />
+      </div>
+      <div className="login-panel">
         <div className="login-brand">
           <BrandMark branding={brand} variant="login" />
-          <div>
+          <div className="login-brand-text">
             <strong>{brandName}</strong>
-            <span>文件空间</span>
+            {brand?.subtitle ? <small>{brand.subtitle}</small> : null}
           </div>
         </div>
-        <div className="login-copy">
-          <p className="login-kicker">FILE WORKSPACE</p>
-          <h1>让文件<br />有序流动。</h1>
-          <p>统一访问个人目录、用户组共享、公共目录和数据集挂载，连接协作与长期保存。</p>
-        </div>
-        <div className="login-meta">
-          <span>{info?.version ? `服务版本 ${info.version}` : '文件服务'}</span>
-          <span>{brand?.footer || '个人文件 · 用户组共享 · 公共目录'}</span>
-        </div>
-      </section>
-
-      <section className="login-panel">
-        <div className="login-theme-corner">
-          <ThemeSwitcher showLabel />
-        </div>
-        <Card bordered={false} className="login-card">
-          <div className="login-card-heading">
-            <div>
-              <Typography.Title level={2}>登录工作台</Typography.Title>
-              <Typography.Paragraph>
-                {oidcProviders.length ? '使用单点登录，或输入账号继续。' : '使用账号继续。'}
-              </Typography.Paragraph>
-            </div>
-            <AppIcon name="account" size={26} className="login-shield" />
-          </div>
+        <Card className="login-card">
+          <header className="login-card-heading">
+            <Typography.Title level={1}>{brand?.login_title || '登录工作台'}</Typography.Title>
+            <Typography.Paragraph>
+              {brand?.login_description || (oidcProviders.length ? '使用单点登录，或输入账号继续。' : '使用平台账号登录。')}
+            </Typography.Paragraph>
+          </header>
 
           {loginError ? <Alert type="error" showIcon className="login-alert" message={loginError} /> : null}
           {brand?.login_notice ? <Alert type="info" showIcon className="login-alert" message={brand.login_notice} /> : null}
@@ -114,6 +99,7 @@ export default function LoginPage() {
                     key={provider.id}
                     size="large"
                     className="provider-button"
+                    disabled={submitting}
                     onClick={() => openProvider(provider.id)}
                   >
                     <span className="provider-name">{provider.name || provider.id}</span>
@@ -139,10 +125,11 @@ export default function LoginPage() {
               rules={[{ required: true, message: '请输入账号' }]}
             >
               <Input
+                // 仅指针设备自动聚焦，避免手机一打开就弹键盘。
+                autoFocus={window.matchMedia('(pointer: fine)').matches}
                 prefix={<AppIcon name="user" size="sm" />}
                 placeholder="账号"
                 autoComplete="username"
-                autoFocus
               />
             </Form.Item>
             <Form.Item
@@ -173,16 +160,9 @@ export default function LoginPage() {
               进入工作台
             </Button>
           </Form>
-          <div className="login-footnote">
-            <span>连续失败会触发安全限制</span>
-            <span>{info?.auth?.password_min_length ? `密码至少 ${info.auth.password_min_length} 位` : '密码规则以服务端为准'}</span>
-          </div>
         </Card>
-        <Space className="login-legal" split={<span>·</span>}>
-          <span>{brandName}</span>
-          <span>自托管文件服务</span>
-        </Space>
-      </section>
+        {brand?.footer ? <footer className="login-footer">{brand.footer}</footer> : null}
+      </div>
     </main>
   );
 }

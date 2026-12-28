@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Alert, Button, Result, Tag } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageHeading } from '../components/Common';
 import { AppIcon, type IconName } from '../components/ui/AppIcon';
 import { useSession } from '../store/session';
 import { formatDate, safeText } from '../utils';
+import { AppearancePanel, BrandingPanel } from './BrandingAdmin';
 import DataExchangePanel from './admin/DataExchangePanel';
 import { AdminResourcePanel } from './admin/common';
 import {
@@ -19,6 +20,8 @@ import {
 
 type SectionKey =
   | 'overview'
+  | 'appearance'
+  | 'branding'
   | 'users'
   | 'groups'
   | 'storages'
@@ -39,6 +42,8 @@ const navItems: Array<{ key: SectionKey; label: string; icon: IconName; group: s
   { key: 'groups', label: '用户组', icon: 'team', group: '身份与空间' },
   { key: 'storages', label: '存储', icon: 'storage', group: '身份与空间' },
   { key: 'mounts', label: '挂载', icon: 'mount', group: '身份与空间' },
+  { key: 'appearance', label: '外观', icon: 'eye', group: '平台' },
+  { key: 'branding', label: '品牌', icon: 'fileImage', group: '平台' },
   { key: 'settings', label: '平台设置', icon: 'settings', group: '平台' },
   { key: 'security', label: '安全策略', icon: 'account', group: '安全与认证' },
   { key: 'audit', label: '审计日志', icon: 'audit', group: '安全与认证' },
@@ -65,6 +70,12 @@ export default function AdminPage() {
     navigate(next === 'overview' ? '/admin' : `/admin/${next}`);
   }
 
+  const navRef = useRef<HTMLElement>(null);
+  // 导航比视口高时，让当前项保持可见。
+  useEffect(() => {
+    navRef.current?.querySelector('button.active')?.scrollIntoView({ block: 'nearest' });
+  }, [section]);
+
   const grouped = useMemo(() => {
     const groups = new Map<string, typeof navItems>();
     for (const item of navItems) {
@@ -89,13 +100,11 @@ export default function AdminPage() {
   return (
     <div className="page-body admin-page fb-page-enter">
       <PageHeading
-        eyebrow="PLATFORM CONTROL"
         title="系统管理"
-        description="管理身份、存储、安全与自动化能力。每个页面直接连接对应 API；模块未部署时会在所属页面明确报错。"
-        actions={<Tag color="green">管理员会话</Tag>}
+        description="管理身份、存储、外观、安全与自动化。"
       />
       <div className="admin-layout">
-        <nav className="admin-nav" aria-label="管理功能">
+        <nav ref={navRef} className="admin-nav" aria-label="管理功能">
           {grouped.map(([group, items]) => (
             <div className="admin-nav-group" key={group}>
               <span>{group}</span>
@@ -114,6 +123,8 @@ export default function AdminPage() {
           ))}
         </nav>
         <section className="admin-content content-card" aria-live="polite">
+          {section === 'appearance' ? <AppearancePanel /> : null}
+          {section === 'branding' ? <BrandingPanel /> : null}
           {section === 'overview' ? <OverviewPanel onNavigate={selectSection} /> : null}
           {section === 'users' ? (
             <AdminResourcePanel

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { Alert, Breadcrumb, Button, Dropdown, Input, Tooltip } from 'antd';
+import { Alert, Breadcrumb, Button, Dropdown, Grid, Input, Tooltip } from 'antd';
 import type { MenuProps } from 'antd';
 import { useMounts } from '../../store/mounts';
 import type { HistoryEntry } from '../../types';
@@ -71,6 +71,11 @@ export function PathBar({
 }) {
   const [pathDraft, setPathDraft] = useState(currentPath);
   const mounts = useMounts((state) => state.mounts);
+  const compact = Grid.useBreakpoint().md === false;
+  const startEditing = () => {
+    setPathDraft(currentPath);
+    setPathEditing(true);
+  };
 
   const recentItems: MenuProps['items'] = historyError
     ? [{ key: 'history-error', label: historyError, disabled: true }]
@@ -132,30 +137,44 @@ export function PathBar({
               })}
             />
           )}
-          <Tooltip title="编辑路径">
-            <Button
-              type="text"
-              icon={<AppIcon name="edit" size="sm" />}
-              aria-label="编辑路径"
-              onClick={() => {
-                setPathDraft(currentPath);
-                setPathEditing(true);
-              }}
-            />
-          </Tooltip>
+          {compact ? null : (
+            <Tooltip title="编辑路径">
+              <Button
+                type="text"
+                icon={<AppIcon name="edit" size="sm" />}
+                aria-label="编辑路径"
+                onClick={startEditing}
+              />
+            </Tooltip>
+          )}
         </div>
         <div className="path-tools">
-          <Dropdown menu={{ items: recentItems }} trigger={['click']}>
-            <Button type="text" icon={<AppIcon name="history" size="sm" />}>最近路径</Button>
-          </Dropdown>
-          <Tooltip title="刷新当前目录">
-            <Button
-              type="text"
-              icon={<AppIcon name="refresh" size="sm" />}
-              aria-label="刷新当前目录"
-              onClick={onRefresh}
-            />
-          </Tooltip>
+          {compact ? (
+            <Dropdown
+              trigger={['click']}
+              menu={{ items: [
+                { key: 'edit', label: '编辑路径', icon: <AppIcon name="edit" size="sm" />, onClick: startEditing },
+                { key: 'refresh', label: '刷新当前目录', icon: <AppIcon name="refresh" size="sm" />, onClick: onRefresh },
+                { key: 'recent', label: '最近路径', icon: <AppIcon name="history" size="sm" />, children: recentItems },
+              ] }}
+            >
+              <Button type="text" icon={<AppIcon name="more" size="sm" />} aria-label="路径操作" />
+            </Dropdown>
+          ) : (
+            <>
+              <Dropdown menu={{ items: recentItems }} trigger={['click']}>
+                <Button type="text" icon={<AppIcon name="history" size="sm" />}>最近路径</Button>
+              </Dropdown>
+              <Tooltip title="刷新当前目录">
+                <Button
+                  type="text"
+                  icon={<AppIcon name="refresh" size="sm" />}
+                  aria-label="刷新当前目录"
+                  onClick={onRefresh}
+                />
+              </Tooltip>
+            </>
+          )}
         </div>
       </div>
       {readOnly ? (

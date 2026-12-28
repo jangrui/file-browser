@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Key } from 'react';
-import { App as AntApp, Alert, Button, Input, Modal, Space, Table, Tag, Tooltip } from 'antd';
+import { App as AntApp, Alert, Button, Grid, Input, Modal, Space, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { api, expectList } from '../api/client';
 import { EmptyBlock, PageHeading } from '../components/Common';
@@ -10,6 +10,7 @@ import { useAsyncResource } from '../hooks/useAsyncResource';
 import { useFeedback } from '../hooks/useFeedback';
 import type { FileInfo } from '../types';
 import { formatBytes, formatDate, normalizePath } from '../utils';
+import '../styles/pages-lists.css';
 
 interface TrashEntry {
   id: string;
@@ -41,6 +42,8 @@ export default function TrashPage() {
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [restoreDest, setRestoreDest] = useState('');
   const [restoring, setRestoring] = useState(false);
+  // 窄屏不做横向滚动：次要列并入首列下方。
+  const compact = Grid.useBreakpoint().md === false;
 
   const { data, loading, error, reload } = useAsyncResource(
     async () => {
@@ -98,7 +101,7 @@ export default function TrashPage() {
   function confirmPermanentDelete(ids: string[]) {
     modal.confirm({
       title: `永久删除 ${ids.length} 个项目？`,
-      content: '永久删除无法通过工作台恢复。该操作仍会经过后端权限和审计检查。',
+      content: '永久删除后无法恢复。',
       okText: '永久删除',
       okButtonProps: { danger: true },
       cancelText: '取消',
@@ -127,6 +130,32 @@ export default function TrashPage() {
     });
   }
 
+  const rowActions = (entry: TrashEntry) => (
+    <Space size={2}>
+      <Tooltip title="恢复">
+        <Button
+          type="text"
+          icon={<AppIcon name="restore" size="sm" />}
+          aria-label={`恢复 ${entry.name}`}
+          onClick={() => {
+            setSelected([entry.id]);
+            setRestoreDest('');
+            setRestoreOpen(true);
+          }}
+        />
+      </Tooltip>
+      <Tooltip title="永久删除">
+        <Button
+          type="text"
+          danger
+          icon={<AppIcon name="trash" size="sm" />}
+          aria-label={`永久删除 ${entry.name}`}
+          onClick={() => confirmPermanentDelete([entry.id])}
+        />
+      </Tooltip>
+    </Space>
+  );
+
   const columns: TableColumnsType<TrashEntry> = [
     {
       title: '回收项目',
@@ -137,6 +166,15 @@ export default function TrashPage() {
           <div>
             <strong>{entry.name}</strong>
             <small title={entry.path}>{entry.path}</small>
+            {compact ? (
+              <>
+                <div className="list-row-meta">
+                  {entry.is_dir ? '文件夹' : '文件'} · {formatBytes(Number(entry.size || 0))} · {entry.owner_username || '—'}
+                </div>
+                <div className="list-row-meta">删除于 {formatDate(entry.deleted_at)}</div>
+                <div className="list-row-actions">{rowActions(entry)}</div>
+              </>
+            ) : null}
           </div>
         </div>
       ),
@@ -171,40 +209,15 @@ export default function TrashPage() {
       key: 'actions',
       width: 170,
       align: 'right',
-      render: (_value, entry) => (
-        <Space size={2}>
-          <Tooltip title="恢复">
-            <Button
-              type="text"
-              icon={<AppIcon name="restore" size="sm" />}
-              aria-label={`恢复 ${entry.name}`}
-              onClick={() => {
-                setSelected([entry.id]);
-                setRestoreDest('');
-                setRestoreOpen(true);
-              }}
-            />
-          </Tooltip>
-          <Tooltip title="永久删除">
-            <Button
-              type="text"
-              danger
-              icon={<AppIcon name="trash" size="sm" />}
-              aria-label={`永久删除 ${entry.name}`}
-              onClick={() => confirmPermanentDelete([entry.id])}
-            />
-          </Tooltip>
-        </Space>
-      ),
+      render: (_value, entry) => rowActions(entry),
     },
   ];
 
   return (
-    <div className="page-body fb-page-enter">
+    <div className="page-body fb-page-enter lists-page">
       <PageHeading
-        eyebrow="RECOVERY"
         title="回收站"
-        description="恢复误删文件，或确认后永久清理。项目能否恢复取决于原挂载、权限和同名冲突。"
+        description="能否恢复取决于原挂载、权限和同名冲突。"
         actions={(
           <Space wrap>
             <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => void reload()}>刷新</Button>
@@ -220,7 +233,7 @@ export default function TrashPage() {
         )}
       />
 
-      <section className="content-card" style={{ padding: '0 20px 18px' }}>
+      <section className="content-card trash-card">
         <div className="table-toolbar">
           <Input.Search
             allowClear
@@ -265,12 +278,13 @@ export default function TrashPage() {
         <Table<TrashEntry>
           rowKey="id"
           loading={loading}
-          columns={columns}
+          columns={compact ? columns.slice(0, 1) : columns}
           dataSource={entries}
-          locale={{ emptyText: <EmptyBlock description={query ? '没有匹配的回收站项目' : '回收站为空'} /> }}
+          locale={{ emptyText: <EmptyBlock description={loading ? '正在加载' : error ? '加载失败' : query ? '没有匹配的回收站项目' : '回收站为空'} /> }}
           rowSelection={{
             selectedRowKeys: selected,
             onChange: setSelected,
+            columnWidth: compact ? 44 : undefined,
           }}
           pagination={{
             current: page,
@@ -285,12 +299,14 @@ export default function TrashPage() {
               setSelected([]);
             },
           }}
-          scroll={{ x: 820 }}
+          tableLayout={compact ? 'fixed' : undefined}
+          scroll={compact ? undefined : { x: 820 }}
         />
       </section>
 
       <Modal
         open={restoreOpen}
+        className="lists-modal"
         title={`恢复 ${selectedEntries.length || selected.length} 个项目`}
         okText="恢复"
         cancelText="取消"

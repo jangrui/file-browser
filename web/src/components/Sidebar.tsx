@@ -439,7 +439,7 @@ function SidebarContent({ onNavigate, collapsed = false, onToggleCollapse }: Sid
         <BrandMark branding={info?.branding} variant="sidebar" />
         <div className="brand-copy">
           <strong>{info?.branding?.name || '文件管理'}</strong>
-          <span>自托管文件空间</span>
+          <span>{info?.branding?.subtitle || '自托管文件空间'}</span>
         </div>
         {onToggleCollapse ? (
           <Button
@@ -456,7 +456,7 @@ function SidebarContent({ onNavigate, collapsed = false, onToggleCollapse }: Sid
       </div>
 
       <nav className="primary-nav" aria-label="主导航">
-        {navItems.map((item) => (
+        {navItems.filter((item) => !onNavigate || item.to === '/account' || item.to === '/admin').map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -637,11 +637,10 @@ export function MobileSidebar({ open, onClose }: { open: boolean; onClose: () =>
     <Drawer
       open={open}
       onClose={onClose}
-      placement="left"
-      width={300}
-      closable={false}
+      placement="bottom"
+      height="min(80dvh, 640px)"
       rootClassName="mobile-sidebar-drawer"
-      title={null}
+      title="工作区导航"
     >
       <SidebarContent onNavigate={onClose} />
     </Drawer>

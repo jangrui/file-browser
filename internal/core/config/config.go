@@ -125,6 +125,10 @@ type BrandingConfig struct {
 	PrimaryColor string `yaml:"primary_color"`
 	Footer       string `yaml:"footer"`
 	LoginNotice  string `yaml:"login_notice"`
+	Subtitle     string `yaml:"subtitle"`
+	LoginTitle   string `yaml:"login_title"`
+	LoginDesc    string `yaml:"login_description"`
+	DefaultTheme string `yaml:"default_theme"` // light|dark，留空跟随系统
 }
 
 // LogConfig 日志配置。

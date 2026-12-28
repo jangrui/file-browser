@@ -4,6 +4,8 @@ const SHOW_HIDDEN_KEY = 'fb.showHidden';
 const SIDEBAR_WIDTH_KEY = 'fb.sidebarWidth';
 const SIDEBAR_COLLAPSED_KEY = 'fb.sidebarCollapsed';
 const THEME_MODE_KEY = 'fb.themeMode';
+// 管理员设的默认主题缓存一份，供首屏脚本使用。
+const THEME_DEFAULT_KEY = 'fb.themeDefault';
 const REDUCED_MOTION_KEY = 'fb.reducedMotion';
 const FILES_VIEW_KEY = 'fb.filesView';
 const FILES_SORT_KEY = 'fb.filesSort';
@@ -17,7 +19,7 @@ export type FilesSortField = 'name' | 'mtime' | 'size';
 export type SortOrder = 'asc' | 'desc';
 
 // 侧栏宽度范围（像素）；折叠后只保留图标栏
-export const SIDEBAR_DEFAULT_WIDTH = 258;
+export const SIDEBAR_DEFAULT_WIDTH = 256;
 export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 520;
 export const SIDEBAR_COLLAPSED_WIDTH = 68;
@@ -55,7 +57,7 @@ function readJsonRecord(key: string): Record<string, string[]> {
 }
 
 function readThemeMode(): ThemeMode {
-  const raw = readItem(THEME_MODE_KEY);
+  const raw = readItem(THEME_MODE_KEY) || readItem(THEME_DEFAULT_KEY);
   return raw === 'light' || raw === 'dark' || raw === 'system' ? raw : 'system';
 }
 
@@ -84,6 +86,7 @@ export function clampSidebarWidth(width: number): number {
 
 interface PreferenceState {
   themeMode: ThemeMode;
+  applyDefaultTheme: (mode: string | undefined) => void;
   setThemeMode: (mode: ThemeMode) => void;
   reducedMotion: boolean;
   setReducedMotion: (value: boolean) => void;
@@ -108,6 +111,12 @@ interface PreferenceState {
 
 export const usePreferences = create<PreferenceState>((set, get) => ({
   themeMode: readThemeMode(),
+  applyDefaultTheme: (mode) => {
+    const fallback = mode === 'light' || mode === 'dark' ? mode : 'system';
+    writeItem(THEME_DEFAULT_KEY, fallback);
+    // 用户自己选过主题时不覆盖。
+    if (!readItem(THEME_MODE_KEY)) set({ themeMode: fallback });
+  },
   setThemeMode: (themeMode) => {
     writeItem(THEME_MODE_KEY, themeMode);
     set({ themeMode });

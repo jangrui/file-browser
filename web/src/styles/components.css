@@ -37,7 +37,7 @@
 }
 
 .page-eyebrow {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   font-size: var(--fb-text-2xs);
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -128,7 +128,7 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-md);
 }
@@ -285,7 +285,7 @@
 }
 
 .dnd-drag-overlay.is-valid .dnd-drag-copy small {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 .dnd-drag-overlay.is-invalid .dnd-drag-copy small {
@@ -293,18 +293,6 @@
 }
 
 /* 传输任务浮层 */
-.transfer-fab {
-  position: fixed;
-  z-index: var(--fb-z-fab);
-  right: 22px;
-  bottom: 20px;
-  box-shadow: var(--fb-shadow-fab);
-}
-
-.transfer-fab .ant-badge {
-  margin-left: 3px;
-}
-
 .transfer-panel {
   position: fixed;
   z-index: var(--fb-z-panel);
@@ -341,7 +329,7 @@
 }
 
 .transfer-kicker {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -386,7 +374,7 @@
   width: 28px;
   height: 28px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-sm);
 }
@@ -667,7 +655,7 @@
   font-size: var(--fb-text-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-xs);
 }
@@ -775,11 +763,6 @@
     max-height: calc(100vh - 84px);
   }
 
-  .transfer-fab {
-    right: 12px;
-    bottom: 12px;
-  }
-
   .preview-title {
     align-items: flex-start;
     flex-direction: column;
@@ -807,4 +790,92 @@
   .generic-preview {
     padding: 24px 10px;
   }
+}
+
+/* 深色主题的主色是浅色，勾号和开关滑块要反过来用深色。 */
+[data-theme='dark'] .ant-checkbox-checked .ant-checkbox-inner::after {
+  border-color: var(--fb-text-on-primary);
+}
+
+[data-theme='dark'] .ant-checkbox-indeterminate .ant-checkbox-inner::after {
+  background-color: var(--fb-text-primary);
+}
+
+[data-theme='dark'] .ant-switch-checked .ant-switch-handle::before {
+  background: var(--fb-text-on-primary);
+}
+
+/* 全站弹窗、表单与卡片的统一规则 */
+.content-card {
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  .page-body {
+    padding: var(--fb-space-3);
+  }
+
+  .page-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--fb-space-3);
+  }
+
+  .ant-modal-root .ant-modal-wrap .ant-modal {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100% !important;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    transform-origin: bottom center !important;
+  }
+
+  .ant-modal-root .ant-modal .ant-modal-content {
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding-bottom: max(var(--fb-space-6), env(safe-area-inset-bottom));
+    border-radius: var(--fb-radius-xl) var(--fb-radius-xl) 0 0;
+  }
+
+  .app-main .ant-btn,
+  .app-main .ant-input-affix-wrapper,
+  .app-main .ant-input-number,
+  .app-main .ant-select-single,
+  .app-main .ant-picker,
+  .ant-modal .ant-btn,
+  .ant-modal .ant-input-affix-wrapper,
+  .ant-modal .ant-input-number,
+  .ant-modal .ant-select-single,
+  .ant-modal .ant-picker,
+  .app-main input.ant-input:not(.ant-input-affix-wrapper input),
+  .ant-modal input.ant-input:not(.ant-input-affix-wrapper input),
+  .app-main .ant-tabs-tab {
+    min-height: var(--fb-touch-size);
+  }
+
+  .app-main .ant-btn-icon-only,
+  .ant-modal .ant-btn-icon-only {
+    min-width: var(--fb-touch-size);
+  }
+
+  .app-main input,
+  .app-main textarea,
+  .ant-modal input,
+  .ant-modal textarea {
+    font-size: var(--fb-text-lg) !important;
+  }
+}
+
+.admin-nav {
+  scrollbar-color: var(--fb-border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.public-workspace .shared-single-file.ant-card {
+  border: 0;
+  box-shadow: none;
 }

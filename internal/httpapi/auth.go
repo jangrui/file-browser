@@ -135,6 +135,11 @@ func (m *Module) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"primary_color": m.app.Settings.String("branding.primary_color", cfg.Branding.PrimaryColor),
 		"footer":        m.app.Settings.String("branding.footer", cfg.Branding.Footer),
 		"login_notice":  m.app.Settings.String("branding.login_notice", cfg.Branding.LoginNotice),
+
+		"subtitle":          m.app.Settings.String("branding.subtitle", cfg.Branding.Subtitle),
+		"login_title":       m.app.Settings.String("branding.login_title", cfg.Branding.LoginTitle),
+		"login_description": m.app.Settings.String("branding.login_description", cfg.Branding.LoginDesc),
+		"default_theme":     m.app.Settings.String("branding.default_theme", cfg.Branding.DefaultTheme),
 	}
 	httpx.OK(w, map[string]any{
 		"version":  core.Version,

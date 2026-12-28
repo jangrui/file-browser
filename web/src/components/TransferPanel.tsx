@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Badge, Button, Empty, Progress, Space, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Empty, Progress, Space, Tag, Tooltip, Typography } from 'antd';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { formatError, useFeedback } from '../hooks/useFeedback';
@@ -127,21 +127,7 @@ export default function TransferPanel() {
     }
   }
 
-  if (!open) {
-    return (
-      <Tooltip title="传输与后台任务">
-        <Button
-          className="transfer-fab"
-          type="primary"
-          shape="round"
-          icon={<AppIcon name="cloudUpload" size="md" />}
-          onClick={() => setOpen(true)}
-        >
-          任务 {active.length ? <Badge count={active.length} size="small" /> : null}
-        </Button>
-      </Tooltip>
-    );
-  }
+  if (!open) return null;
 
   return (
     <aside className={`transfer-panel${minimized ? ' is-minimized' : ''}`} aria-label="传输任务面板">
@@ -157,8 +143,7 @@ export default function TransferPanel() {
       }} />
       <div className="transfer-head">
         <div>
-          <span className="transfer-kicker">TRANSFER QUEUE</span>
-          <strong>文件处理</strong>
+          <strong>传输任务</strong>
         </div>
         <Space size={2}>
           <Button

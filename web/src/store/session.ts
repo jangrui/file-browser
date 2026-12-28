@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { api, safeErrorMessage } from '../api/client';
+import { usePreferences } from './preferences';
 import type { AuthProvider, MeResult, SystemInfo } from '../types';
 
 type Status = 'loading' | 'anonymous' | 'authenticated' | 'error';
@@ -12,6 +13,7 @@ interface SessionState {
   error: string | null;
   bootstrap: () => Promise<void>;
   refresh: () => Promise<void>;
+  refreshInfo: () => Promise<void>;
   setAuthenticated: (me: MeResult) => void;
   setAnonymous: () => void;
 }
@@ -29,6 +31,7 @@ export const useSession = create<SessionState>((set, get) => ({
     let infoError: string | null = null;
     try {
       info = await api.systemInfo();
+      usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
       if (Array.isArray(info.auth?.providers) && info.auth.providers.length) providers = info.auth.providers;
     } catch (error) {
       infoError = safeErrorMessage(error instanceof Error ? error.message : String(error));
@@ -54,6 +57,11 @@ export const useSession = create<SessionState>((set, get) => ({
   refresh: async () => {
     const me = await api.me();
     set({ me, status: 'authenticated', error: null });
+  },
+  refreshInfo: async () => {
+    const info = await api.systemInfo();
+    usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
+    set({ info });
   },
   setAuthenticated: (me) => set({ status: 'authenticated', me, error: null }),
   setAnonymous: () => set({ status: 'anonymous', me: null, error: null }),

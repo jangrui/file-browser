@@ -53,7 +53,6 @@ export function EmptyBlock({ description = '这里还没有内容', action }: { 
 }
 
 export function PageHeading({
-  eyebrow,
   title,
   description,
   actions,
@@ -68,7 +67,6 @@ export function PageHeading({
   return (
     <header className="page-heading">
       <div>
-        {eyebrow ? <div className="page-eyebrow">{eyebrow}</div> : null}
         {level === 'section' ? <h2>{title}</h2> : <h1>{title}</h1>}
         {description ? <p>{description}</p> : null}
       </div>
