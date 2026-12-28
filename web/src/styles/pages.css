@@ -59,6 +59,15 @@
   margin-bottom: var(--fb-space-4);
 }
 
+/* large 表单默认把标签撑到 40px 高，标签和输入框会脱节。 */
+.login-card .ant-form-item .ant-form-item-label {
+  padding-bottom: var(--fb-space-1);
+}
+
+.login-card .ant-form-item .ant-form-item-label > label {
+  height: auto;
+}
+
 .login-card-heading {
   margin-bottom: var(--fb-space-5);
 }
@@ -171,12 +180,12 @@
 }
 
 .crumb-button:hover {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-bg-surface-hover);
 }
 
 .crumb-button.is-drop-target {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-color: var(--fb-primary);
 }
@@ -196,6 +205,37 @@
   margin: 7px 0 0 44px;
   color: var(--fb-danger);
   font-size: var(--fb-text-xs);
+}
+
+.files-page > .path-section {
+  margin-bottom: 0;
+  border-bottom-color: var(--fb-border-subtle);
+  border-radius: var(--fb-radius-lg) var(--fb-radius-lg) 0 0;
+}
+
+.files-page > .path-section + .file-surface {
+  border-top: 0;
+  border-radius: 0 0 var(--fb-radius-lg) var(--fb-radius-lg);
+}
+
+.file-table .ant-table-cell.file-numeric + .file-numeric {
+  padding-left: var(--fb-space-6);
+}
+
+.file-row-meta {
+  padding-left: 24px;
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--fb-line-small);
+}
+
+.file-card-more.ant-btn {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 14px;
+  background: var(--fb-bg-glass);
 }
 
 .file-surface {
@@ -258,7 +298,7 @@
 }
 
 .selection-bar strong {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   font-size: var(--fb-text-sm);
 }
 
@@ -382,7 +422,7 @@
 }
 
 .file-drag-grip:hover {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   opacity: 1 !important;
 }
 
@@ -414,7 +454,7 @@
 }
 
 .file-name-button:hover > span {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 .file-grid {
@@ -526,7 +566,7 @@
 }
 
 .file-card-name:hover {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 .file-card-meta {
@@ -561,7 +601,7 @@
   justify-content: center;
   flex-direction: column;
   gap: 8px;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-bg-glass);
   border: 2px dashed var(--fb-primary);
   border-radius: var(--fb-radius-xl);
@@ -734,7 +774,7 @@
   width: 39px;
   height: 39px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-md);
   font-size: 18px;
@@ -932,12 +972,12 @@
 }
 
 .admin-nav-group button:hover {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-bg-surface-hover);
 }
 
 .admin-nav-group button.active {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   font-weight: 600;
 }
@@ -948,7 +988,7 @@
 }
 
 .admin-nav-group button.active .anticon {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 .admin-content {
@@ -1077,7 +1117,7 @@
   width: 38px;
   height: 38px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-md);
   font-size: 18px;
@@ -1673,5 +1713,130 @@
 
   .login-card .ant-input {
     font-size: var(--fb-text-lg);
+  }
+}
+
+@media (max-width: 767px) {
+  .path-tools {
+    width: auto;
+    margin-left: auto;
+  }
+
+  .path-tools .ant-btn > span:not(.ant-btn-icon):not([role='img']) {
+    display: none;
+  }
+
+  .path-section .path-row {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .path-section .path-nav {
+    width: auto;
+    flex: 1 1 0;
+  }
+
+  .toolbar-secondary {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .file-toolbar .file-search {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .file-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--fb-space-2);
+  }
+
+  .file-row-meta {
+    margin-top: calc(-1 * var(--fb-space-2));
+  }
+
+  /* 当前目录要始终看得见：上级目录可截断，末级不缩。 */
+  .path-breadcrumb ol {
+    overflow: hidden;
+  }
+
+  .path-breadcrumb li:not(:last-child):not(.ant-breadcrumb-separator) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .path-breadcrumb li:not(:last-child) .crumb-button {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .path-breadcrumb li:last-child {
+    flex-shrink: 0;
+    max-width: 70%;
+    overflow: hidden;
+  }
+
+  .path-section .ant-btn-icon-only,
+  .path-section .path-tools .ant-btn {
+    min-width: 36px;
+    padding-inline: 0;
+  }
+
+  .file-card-more.ant-btn {
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+  }
+}
+
+@media (max-width: 767px) {
+  .path-breadcrumb .crumb-button {
+    min-width: var(--fb-touch-size);
+    padding-inline: var(--fb-space-1);
+  }
+
+  .path-breadcrumb .ant-breadcrumb-separator {
+    margin-inline: 0;
+  }
+
+  .file-table.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell {
+    padding-block: 0;
+  }
+}
+
+.file-card .file-card-preview .file-drag-grip {
+  right: 40px;
+}
+
+@media (max-width: 767px) {
+  .file-card .file-card-preview .file-drag-grip {
+    right: 62px;
+  }
+
+  .file-card-preview .ant-checkbox-wrapper,
+  .file-card-more.ant-btn {
+    top: 12px;
+    display: inline-flex;
+    width: var(--fb-touch-size);
+    height: var(--fb-touch-size);
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 勾选框相对预览区定位（内缩 9px），这样和右上角按钮对齐。 */
+  .file-card-preview .ant-checkbox-wrapper {
+    top: 3px;
+    left: 3px;
+  }
+
+  .file-card-more.ant-btn {
+    right: 12px;
+  }
+
+  .selection-hint {
+    display: none;
   }
 }

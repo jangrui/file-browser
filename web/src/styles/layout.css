@@ -40,7 +40,7 @@ button {
 }
 
 a {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 code,
@@ -793,6 +793,20 @@ kbd {
   display: none;
 }
 
+.topbar-brand {
+  display: none;
+}
+
+.topbar-account {
+  padding-inline: var(--fb-space-1);
+}
+
+.topbar-account .ant-avatar {
+  background: var(--fb-primary);
+  color: var(--fb-text-on-primary);
+  font-weight: var(--fb-weight-semibold);
+}
+
 .app-main {
   min-width: 0;
   min-height: calc(100vh - var(--topbar-height));
@@ -841,8 +855,13 @@ kbd {
     min-height: var(--fb-touch-size);
   }
 
-  .topbar-transfer-label {
+  .topbar-transfer-label,
+  .topbar-context strong.topbar-title {
     display: none;
+  }
+
+  .topbar-context strong.topbar-brand {
+    display: block;
   }
 
   .mobile-bottom-nav {
@@ -895,4 +914,9 @@ kbd {
     bottom: calc(var(--fb-bottom-nav-height) + var(--fb-space-2));
     max-height: calc(100dvh - var(--fb-bottom-nav-height) - var(--fb-topbar-height));
   }
+}
+
+/* 快捷键和拖拽提示对触屏没用，让出高度给空间列表。 */
+.mobile-sidebar-drawer .sidebar-help {
+  display: none;
 }

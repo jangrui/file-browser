@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEventHandler } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { Checkbox, Dropdown } from 'antd';
+import { Button, Checkbox, Dropdown } from 'antd';
 import type { MenuProps } from 'antd';
 import { useMounts } from '../../store/mounts';
 import type { FileInfo } from '../../types';
@@ -20,6 +20,7 @@ function FileGridCard({
   selectedItems,
   thumbEnabled,
   showParentPath,
+  contextItems,
   onToggleSelected,
   onSelectForContext,
   onOpenItem,
@@ -34,6 +35,7 @@ function FileGridCard({
   selectedItems: FileInfo[];
   thumbEnabled: boolean;
   showParentPath: boolean;
+  contextItems: MenuProps['items'];
   onToggleSelected: (item: FileInfo, checked?: boolean) => void;
   onSelectForContext: (item: FileInfo) => void;
   onOpenItem: (item: FileInfo) => void;
@@ -107,7 +109,10 @@ function FileGridCard({
       data-file-index={index}
       onPointerDown={itemReadOnly ? undefined : (listeners?.onPointerDown as PointerEventHandler<HTMLElement> | undefined)}
       onContextMenu={() => onSelectForContext(item)}
-      onKeyDown={(event) => onRowKeyDown(event, item, index)}
+      onKeyDown={(event) => {
+        // 内部控件和菜单弹层冒泡上来的按键不当作卡片操作。
+        if (event.target === event.currentTarget) onRowKeyDown(event, item, index);
+      }}
       onDoubleClick={() => onOpenItem(item)}
       onDragOver={(event) => {
         if (item.is_dir && event.dataTransfer.types.includes('Files')) {
@@ -161,6 +166,32 @@ function FileGridCard({
           </button>
         ) : null}
       </div>
+      <Dropdown
+        menu={{ items: contextItems }}
+        trigger={['click']}
+        autoFocus
+        onOpenChange={(open) => {
+          if (open) onSelectForContext(item);
+        }}
+      >
+        <Button
+          type="text"
+          size="small"
+          className="file-card-more"
+          icon={<AppIcon name="more" size="sm" />}
+          aria-label={`更多操作：${item.name}`}
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            // Tab、Esc 要放行给菜单。
+            if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+          }}
+          onDoubleClick={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectForContext(item);
+          }}
+        />
+      </Dropdown>
       <button type="button" className="file-card-name" onClick={() => onOpenItem(item)}>
         {item.name}
       </button>
@@ -216,6 +247,7 @@ export function FileGridView({
               selectedItems={selectedItems}
               thumbEnabled={thumbEnabled}
               showParentPath={showParentPath}
+              contextItems={contextItems}
               onToggleSelected={onToggleSelected}
               onSelectForContext={onSelectForContext}
               onOpenItem={onOpenItem}

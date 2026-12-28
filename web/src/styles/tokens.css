@@ -87,6 +87,7 @@
   --fb-primary-soft: #e8f2ef;
   --fb-primary-soft-border: #d4e6e0;
   --fb-primary-ring: #46796e;
+  --fb-primary-text: var(--fb-primary);
 
   --fb-info: #2f6476;
   --fb-info-soft: #eaf2f5;
@@ -190,6 +191,7 @@
   --fb-primary-soft: rgba(52, 139, 130, 0.16);
   --fb-primary-soft-border: rgba(77, 154, 143, 0.34);
   --fb-primary-ring: #87b7ad;
+  --fb-primary-text: color-mix(in srgb, var(--fb-primary) 55%, white);
 
   --fb-info: #5aa3bb;
   --fb-info-soft: rgba(90, 163, 187, 0.15);

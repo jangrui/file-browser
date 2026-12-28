@@ -37,7 +37,7 @@
 }
 
 .page-eyebrow {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   font-size: var(--fb-text-2xs);
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -128,7 +128,7 @@
   width: 34px;
   height: 34px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-md);
 }
@@ -285,7 +285,7 @@
 }
 
 .dnd-drag-overlay.is-valid .dnd-drag-copy small {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
 }
 
 .dnd-drag-overlay.is-invalid .dnd-drag-copy small {
@@ -329,7 +329,7 @@
 }
 
 .transfer-kicker {
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   font-size: 9px;
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -374,7 +374,7 @@
   width: 28px;
   height: 28px;
   place-items: center;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-sm);
 }
@@ -655,7 +655,7 @@
   font-size: var(--fb-text-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--fb-primary);
+  color: var(--fb-primary-text);
   background: var(--fb-primary-soft);
   border-radius: var(--fb-radius-xs);
 }

@@ -96,6 +96,7 @@ export default function LoginPage() {
                     key={provider.id}
                     size="large"
                     className="provider-button"
+                    disabled={submitting}
                     onClick={() => openProvider(provider.id)}
                   >
                     <span className="provider-name">{provider.name || provider.id}</span>
@@ -121,6 +122,8 @@ export default function LoginPage() {
               rules={[{ required: true, message: '请输入账号' }]}
             >
               <Input
+                // 仅指针设备自动聚焦，避免手机一打开就弹键盘。
+                autoFocus={window.matchMedia('(pointer: fine)').matches}
                 prefix={<AppIcon name="user" size="sm" />}
                 placeholder="账号"
                 autoComplete="username"

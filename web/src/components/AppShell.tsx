@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { CSSProperties } from 'react';
-import { Badge, Button, Dropdown, Space } from 'antd';
+import { Avatar, Badge, Button, Dropdown, Space } from 'antd';
 import type { MenuProps } from 'antd';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -17,11 +17,19 @@ import { AppIcon } from './ui/AppIcon';
 import { ShortcutsModal } from './ui/ShortcutsModal';
 import { ThemeSwitcher } from './ui/ThemeSwitcher';
 
+const PAGE_TITLES = [
+  ['/files', '文件空间'],
+  ['/shares', '分享管理'],
+  ['/trash', '回收站'],
+  ['/account', '账号与安全'],
+  ['/admin', '系统管理'],
+] as const;
+
 export default function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const feedback = useFeedback();
-  const { info, setAnonymous } = useSession();
+  const { info, me, setAnonymous } = useSession();
   const loadMounts = useMounts((state) => state.load);
   const resetMounts = useMounts((state) => state.reset);
   const transferItems = useTransfers((state) => state.items);
@@ -62,7 +70,10 @@ export default function AppShell() {
     },
   ];
 
+  // 品牌名已在侧栏，桌面顶栏显示当前页面；窄屏没有侧栏，仍显示品牌名。
   const brandName = info?.branding?.name || '文件工作台';
+  const pageTitle = PAGE_TITLES.find(([prefix]) => location.pathname.startsWith(prefix))?.[1] ?? brandName;
+  const username = me?.user?.display_name || me?.user?.username || '';
 
   return (
     <WorkspaceDndProvider>
@@ -74,7 +85,8 @@ export default function AppShell() {
           <header className="app-topbar">
             <div className="topbar-left">
               <div className="topbar-context">
-                <strong>{brandName}</strong>
+                <strong className="topbar-title">{pageTitle}</strong>
+                <strong className="topbar-brand">{brandName}</strong>
               </div>
             </div>
             <Space size={6} className="topbar-actions">
@@ -96,7 +108,9 @@ export default function AppShell() {
                 onClick={() => setShortcutsOpen(true)}
               />
               <Dropdown menu={{ items: menu }} trigger={['click']} placement="bottomRight">
-                <Button type="text" icon={<AppIcon name="more" />} aria-label="打开账号菜单" />
+                <Button type="text" className="topbar-account" aria-label="打开账号菜单" title={username}>
+                  <Avatar size={28}>{username.slice(0, 1).toUpperCase()}</Avatar>
+                </Button>
               </Dropdown>
             </Space>
           </header>

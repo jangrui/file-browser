@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import type { HTMLAttributes, KeyboardEvent as ReactKeyboardEvent, PointerEventHandler } from 'react';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { Button, Dropdown, Table, Tag } from 'antd';
+import { Button, Dropdown, Grid, Table, Tag } from 'antd';
 import type { MenuProps, TableColumnsType } from 'antd';
 import { useMounts } from '../../store/mounts';
 import type { FileInfo } from '../../types';
@@ -193,6 +193,8 @@ export function FileTableView({
   onExternalDropToFolder: (event: React.DragEvent<HTMLElement>, folderPath: string) => void;
 }) {
   const rowPath = (item: FileInfo) => normalizePath(filePath(item, currentPath));
+  // 窄屏不做横向滚动：大小和时间并到文件名下方一行。
+  const compact = Grid.useBreakpoint().md === false;
 
   const itemsByPath = useMemo(() => {
     const map = new Map<string, FileInfo>();
@@ -207,7 +209,6 @@ export function FileTableView({
       title: '名称',
       dataIndex: 'name',
       key: 'name',
-      width: 260,
       ellipsis: true,
       render: (_value, item) => (
         <div className="file-row-name-wrap">
@@ -223,6 +224,11 @@ export function FileTableView({
               <span>{item.name}</span>
               {item.read_only ? <Tag bordered={false}>只读</Tag> : null}
             </button>
+            {compact ? (
+              <div className="file-row-meta">
+                {item.is_dir ? '文件夹' : formatBytes(item.size)} · {formatDate(item.mod_time)}
+              </div>
+            ) : null}
             {searchTerm ? <div className="file-result-path" title={parentPath(rowPath(item))}>{parentPath(rowPath(item))}</div> : null}
           </div>
         </div>
@@ -282,6 +288,10 @@ export function FileTableView({
     },
   ];
 
+  const visibleColumns = compact
+    ? columns.filter((column) => column.key === 'name' || column.key === 'actions')
+    : columns;
+
   const rowDndValue = useMemo<RowDndContextValue>(() => ({
     currentPath,
     readOnly,
@@ -296,12 +306,12 @@ export function FileTableView({
         <Table<FileInfo>
           className="file-table"
           rowKey={rowPath}
-          columns={columns}
+          columns={visibleColumns}
           dataSource={items}
           pagination={false}
           size="middle"
           tableLayout="fixed"
-          scroll={{ x: 760 }}
+          scroll={compact ? undefined : { x: 760 }}
           components={{ body: { row: DraggableDroppableTableRow } }}
           rowSelection={{
             selectedRowKeys: selectedKeys,

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { Button, Dropdown, Input, Segmented, Select, Space, Tooltip } from 'antd';
+import { Button, Dropdown, Grid, Input, Segmented, Select, Space, Tooltip } from 'antd';
 import type { InputRef, MenuProps } from 'antd';
 import type { FilesSortField, FilesViewMode, SortOrder } from '../../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
@@ -49,6 +49,30 @@ export function FileToolbar({
   onToggleOrder: () => void;
   onViewChange: (view: FilesViewMode) => void;
 }) {
+  const compact = Grid.useBreakpoint().md === false;
+  const hiddenItem = {
+    key: 'hidden',
+    label: showHidden ? '关闭隐藏文件显示' : '显示隐藏文件',
+    icon: <AppIcon name={showHidden ? 'eye' : 'eyeOff'} size="sm" />,
+    onClick: onToggleHidden,
+  };
+  // 窄屏把下载和批量操作收进「更多」，工具栏压到两行。
+  const moreItems: MenuProps['items'] = compact
+    ? [
+      // 有选中项时下载在批量条里，这里不重复。
+      ...(selectedCount
+        ? [{ key: 'batch', label: '批量操作', children: contextItems }]
+        : [{
+          key: 'download-all',
+          label: '下载当前页',
+          icon: <AppIcon name="download" size="sm" />,
+          disabled: !hasItems,
+          onClick: onDownload,
+        }]),
+      hiddenItem,
+    ]
+    : [hiddenItem];
+
   return (
     <div className="file-toolbar">
       <Space wrap size={8} className="toolbar-main">
@@ -76,26 +100,20 @@ export function FileToolbar({
         >
           <Button aria-label="新建" icon={<AppIcon name="plus" size="sm" />} disabled={readOnly}>新建</Button>
         </Dropdown>
-        <Button icon={<AppIcon name="download" size="sm" />} disabled={!hasItems && !selectedCount} onClick={onDownload}>
-          下载
-        </Button>
-        <Dropdown menu={{ items: contextItems }} trigger={['click']} disabled={!selectedCount}>
-          <Button icon={<AppIcon name="more" size="sm" />} disabled={!selectedCount}>
-            批量操作
-          </Button>
-        </Dropdown>
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: [{
-              key: 'hidden',
-              label: showHidden ? '关闭隐藏文件显示' : '显示隐藏文件',
-              icon: <AppIcon name={showHidden ? 'eye' : 'eyeOff'} size="sm" />,
-              onClick: onToggleHidden,
-            }],
-          }}
-        >
-          <Button aria-label="更多文件显示选项" title="更多文件显示选项" icon={<AppIcon name="more" size="sm" />} />
+        {compact ? null : (
+          <>
+            <Button icon={<AppIcon name="download" size="sm" />} disabled={!hasItems && !selectedCount} onClick={onDownload}>
+              下载
+            </Button>
+            <Dropdown menu={{ items: contextItems }} trigger={['click']} disabled={!selectedCount}>
+              <Button disabled={!selectedCount}>
+                批量操作
+              </Button>
+            </Dropdown>
+          </>
+        )}
+        <Dropdown trigger={['click']} menu={{ items: moreItems }}>
+          <Button aria-label="更多文件操作" title="更多文件操作" icon={<AppIcon name="more" size="sm" />} />
         </Dropdown>
       </Space>
 
@@ -106,12 +124,13 @@ export function FileToolbar({
           className="file-search"
           prefix={<AppIcon name="search" size="sm" />}
           placeholder="搜索当前目录及子目录"
+          enterKeyHint="search"
           value={searchDraft}
           onChange={(event) => onSearchDraftChange(event.target.value)}
           onPressEnter={onSearchSubmit}
           aria-label="搜索文件"
         />
-        <Button icon={<AppIcon name="search" size="sm" />} onClick={onSearchSubmit}>搜索</Button>
+        {compact ? null : <Button icon={<AppIcon name="search" size="sm" />} onClick={onSearchSubmit}>搜索</Button>}
         <Select<FilesSortField>
           value={sort}
           onChange={onSortChange}
