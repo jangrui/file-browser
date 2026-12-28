@@ -1,0 +1,122 @@
+/* 分享管理与回收站 */
+.lists-page .content-card.trash-card {
+  padding: 0 var(--fb-space-5) var(--fb-space-4);
+}
+
+@media (max-width: 767px) {
+  .lists-page .content-card.trash-card {
+    padding: 0 var(--fb-space-3) var(--fb-space-3);
+  }
+
+  .lists-page .content-card > .ant-tabs {
+    padding: 0 var(--fb-space-3) var(--fb-space-3);
+  }
+
+  .lists-page .ant-table-wrapper .ant-table-thead > tr > th,
+  .lists-page .ant-table-wrapper .ant-table-tbody > tr > td {
+    padding: var(--fb-space-3) var(--fb-space-1);
+  }
+
+  .lists-page .ant-table-tbody > tr > td {
+    vertical-align: top;
+  }
+
+  .lists-page .ant-table-wrapper .ant-table-selection-column {
+    padding-inline: 0;
+    text-align: center;
+  }
+
+  .lists-page .ant-table-selection-column .ant-checkbox-wrapper {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+  }
+
+  .lists-page .entity-cell {
+    align-items: flex-start;
+  }
+
+  .lists-page .entity-cell > div {
+    flex: 1;
+  }
+
+  .lists-page .entity-cell strong,
+  .lists-page .entity-cell small,
+  .lists-page .list-record strong {
+    max-width: none;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .lists-page .list-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fb-space-1);
+    margin-top: var(--fb-space-1);
+    color: var(--fb-text-muted);
+    font-size: var(--fb-text-sm);
+    line-height: var(--fb-line-small);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .lists-page .list-row-actions {
+    display: flex;
+    margin-top: var(--fb-space-1);
+  }
+
+  .lists-page .ant-pagination {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: var(--fb-space-2);
+  }
+
+  .lists-page .ant-pagination .ant-pagination-item,
+  .lists-page .ant-pagination .ant-pagination-prev,
+  .lists-page .ant-pagination .ant-pagination-next,
+  .lists-page .ant-pagination .ant-pagination-jump-prev,
+  .lists-page .ant-pagination .ant-pagination-jump-next {
+    min-width: var(--fb-touch-size);
+    height: var(--fb-touch-size);
+    line-height: var(--fb-touch-size);
+  }
+
+  .lists-page .ant-pagination .ant-pagination-item-link,
+  .lists-page .ant-pagination .ant-select {
+    height: var(--fb-touch-size);
+  }
+
+  /* 开关外观不变，只扩大点击区域。 */
+  .lists-modal .ant-switch {
+    position: relative;
+  }
+
+  .lists-modal .ant-switch::after {
+    position: absolute;
+    inset: calc((100% - var(--fb-touch-size)) / 2) 0;
+    content: '';
+  }
+
+  .lists-modal .restore-preview > div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  /* 日期与时间面板上下排列，避免弹层宽过屏幕。 */
+  .share-expire-popup .ant-picker-datetime-panel {
+    flex-direction: column;
+  }
+
+  .share-expire-popup .ant-picker-time-panel {
+    border-inline-start: 0;
+  }
+
+  .share-expire-popup .ant-picker-panel-container {
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+}

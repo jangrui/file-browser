@@ -4,8 +4,8 @@ import {
   Alert,
   Button,
   DatePicker,
-  Divider,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -29,6 +29,7 @@ import { useClipboard } from '../hooks/useClipboard';
 import { useFeedback } from '../hooks/useFeedback';
 import type { ShareRecord } from '../types';
 import { formatDate, normalizePath } from '../utils';
+import '../styles/pages-lists.css';
 
 interface ShareRow extends ShareRecord {
   id: string;
@@ -93,6 +94,8 @@ export default function SharesPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ShareRow | null>(null);
   const [saving, setSaving] = useState(false);
+  // 窄屏不做横向滚动：次要列并入首列下方。
+  const compact = Grid.useBreakpoint().md === false;
 
   const publicRes = useAsyncResource(
     async () => {
@@ -242,6 +245,46 @@ export default function SharesPage() {
     });
   }
 
+  const securityTags = (row: ShareRow) => (
+    <Space size={[4, 4]} wrap>
+      {row.has_password ? <Tag color="blue">密码</Tag> : null}
+      {row.require_otp ? <Tag color="purple">邮箱验证</Tag> : null}
+      {!row.has_password && !row.require_otp ? <span className="muted">无额外验证</span> : null}
+    </Space>
+  );
+  const downloadText = (row: ShareRow) => `${row.downloads || 0} / ${row.max_downloads || '不限'}`;
+  const expiryText = (value?: string | null) => (value ? formatDate(value) : '永久有效');
+
+  const publicActions = (row: ShareRow) => {
+    const url = shareUrl(row);
+    return (
+      <Space size={2}>
+        <Tooltip title={url ? '复制链接' : '暂无可复制的分享链接'}>
+          <Button
+            type="text"
+            icon={<AppIcon name="copy" size="sm" />}
+            aria-label="复制公开链接"
+            disabled={!url}
+            onClick={() => void copy(url, '链接已复制')}
+          />
+        </Tooltip>
+        <Button
+          type="text"
+          icon={<AppIcon name="edit" size="sm" />}
+          aria-label="编辑分享策略"
+          onClick={() => openEdit(row)}
+        />
+        <Button
+          type="text"
+          danger
+          icon={<AppIcon name="trash" size="sm" />}
+          aria-label="撤销公开链接"
+          onClick={() => removeShare(row)}
+        />
+      </Space>
+    );
+  };
+
   const publicColumns: TableColumnsType<ShareRow> = [
     {
       title: '分享项目',
@@ -252,6 +295,16 @@ export default function SharesPage() {
           <div>
             <strong>{row.name || row.path}</strong>
             <small>{row.path}</small>
+            {compact ? (
+              <>
+                <div className="list-row-meta">
+                  <Tag>{modeLabels[row.mode] || row.mode}</Tag>
+                  {securityTags(row)}
+                </div>
+                <div className="list-row-meta">下载 {downloadText(row)} · 有效期 {expiryText(row.expires_at)}</div>
+                <div className="list-row-actions">{publicActions(row)}</div>
+              </>
+            ) : null}
           </div>
         </div>
       ),
@@ -266,70 +319,56 @@ export default function SharesPage() {
       title: '安全',
       key: 'security',
       width: 180,
-      render: (_value, row) => (
-        <Space size={[4, 4]} wrap>
-          {row.has_password ? <Tag color="blue">密码</Tag> : null}
-          {row.require_otp ? <Tag color="purple">邮箱验证</Tag> : null}
-          {!row.has_password && !row.require_otp ? <span className="muted">无额外验证</span> : null}
-        </Space>
-      ),
+      render: (_value, row) => securityTags(row),
     },
     {
       title: '下载次数',
       key: 'downloads',
       width: 120,
-      render: (_value, row) => `${row.downloads || 0} / ${row.max_downloads || '不限'}`,
+      render: (_value, row) => downloadText(row),
     },
     {
       title: '有效期',
       dataIndex: 'expires_at',
       width: 170,
-      render: (value?: string | null) => (value ? formatDate(value) : '永久有效'),
+      render: (value?: string | null) => expiryText(value),
     },
     {
       title: '操作',
       key: 'actions',
       width: 180,
-      render: (_value, row) => {
-        const url = shareUrl(row);
-        return (
-          <Space size={2}>
-            <Tooltip title={url ? '复制链接' : '暂无可复制的分享链接'}>
-              <Button
-                type="text"
-                icon={<AppIcon name="copy" size="sm" />}
-                aria-label="复制公开链接"
-                disabled={!url}
-                onClick={() => void copy(url, '链接已复制')}
-              />
-            </Tooltip>
-            <Button
-              type="text"
-              icon={<AppIcon name="edit" size="sm" />}
-              aria-label="编辑分享策略"
-              onClick={() => openEdit(row)}
-            />
-            <Button
-              type="text"
-              danger
-              icon={<AppIcon name="trash" size="sm" />}
-              aria-label="撤销公开链接"
-              onClick={() => removeShare(row)}
-            />
-          </Space>
-        );
-      },
+      render: (_value, row) => publicActions(row),
     },
   ];
 
-  const internalColumns: TableColumnsType<InternalShareRow> = [
+  const targetLabel = (value: string) => (value === 'group' ? '用户组' : value === 'user' ? '指定用户' : '公共空间');
+  const internalAction = (row: InternalShareRow) => (
+    <Button type="text" danger icon={<AppIcon name="trash" size="sm" />} onClick={() => removeInternal(row)}>
+      取消共享
+    </Button>
+  );
+
+  const internalColumns: TableColumnsType<InternalShareRow> = compact ? [
+    {
+      title: '共享记录',
+      key: 'record',
+      render: (_value, row) => (
+        <div className="list-record">
+          <strong>{row.source_path}</strong>
+          <div className="list-row-meta">目标：{row.target_path}</div>
+          <div className="list-row-meta">{targetLabel(row.target)} · {formatDate(row.created_at)}</div>
+          <div className="list-row-actions">{internalAction(row)}</div>
+        </div>
+      ),
+    },
+  ] : [
     { title: '来源', dataIndex: 'source_path', ellipsis: true },
     { title: '目标', dataIndex: 'target_path', ellipsis: true },
     {
       title: '类型',
       dataIndex: 'target',
       width: 110,
-      render: (value: string) => (value === 'group' ? '用户组' : value === 'user' ? '指定用户' : '公共空间'),
+      render: (value: string) => targetLabel(value),
     },
     {
       title: '创建时间',
@@ -340,21 +379,15 @@ export default function SharesPage() {
     {
       title: '',
       key: 'actions',
-      width: 80,
-      render: (_value, row) => (
-        <Button type="text" danger icon={<AppIcon name="trash" size="sm" />} onClick={() => removeInternal(row)}>
-          取消
-        </Button>
-      ),
+      width: 130,
+      render: (_value, row) => internalAction(row),
     },
   ];
 
   return (
-    <div className="page-body fb-page-enter">
+    <div className="page-body fb-page-enter lists-page">
       <PageHeading
-        eyebrow="COLLABORATION"
         title="分享管理"
-        description="管理公开链接、访问约束与已复制的内部共享。所有策略均以后端权限和审计结果为准。"
         actions={(
           <Space>
             <Button icon={<AppIcon name="refresh" size="sm" />} onClick={reloadActive}>刷新</Button>
@@ -387,14 +420,21 @@ export default function SharesPage() {
                     />
                   </div>
                   {publicRes.error ? (
-                    <Alert className="section-alert" type="warning" showIcon message="暂时无法加载公开分享" description={publicRes.error} />
+                    <Alert
+                      className="section-alert"
+                      type="error"
+                      showIcon
+                      message="暂时无法加载公开分享"
+                      description={publicRes.error}
+                      action={<Button size="small" onClick={() => void publicRes.reload()}>重试</Button>}
+                    />
                   ) : null}
                   <Table<ShareRow>
                     rowKey="id"
                     loading={publicRes.loading}
-                    columns={publicColumns}
+                    columns={compact ? publicColumns.slice(0, 1) : publicColumns}
                     dataSource={publicRes.data.items}
-                    locale={{ emptyText: <EmptyBlock description="尚未创建公开链接" /> }}
+                    locale={{ emptyText: <EmptyBlock description={publicRes.loading ? '正在加载' : publicRes.error ? '加载失败' : query.trim() ? '没有匹配的公开链接' : '尚未创建公开链接'} /> }}
                     pagination={{
                       current: page,
                       pageSize,
@@ -405,7 +445,8 @@ export default function SharesPage() {
                         setPageSize(nextSize);
                       },
                     }}
-                    scroll={{ x: 860 }}
+                    tableLayout={compact ? 'fixed' : undefined}
+                    scroll={compact ? undefined : { x: 860 }}
                   />
                 </>
               ),
@@ -416,14 +457,21 @@ export default function SharesPage() {
               children: (
                 <>
                   {internalRes.error ? (
-                    <Alert className="section-alert" type="warning" showIcon message="暂时无法加载内部共享" description={internalRes.error} />
+                    <Alert
+                      className="section-alert"
+                      type="error"
+                      showIcon
+                      message="暂时无法加载内部共享"
+                      description={internalRes.error}
+                      action={<Button size="small" onClick={() => void internalRes.reload()}>重试</Button>}
+                    />
                   ) : null}
                   <Table<InternalShareRow>
                     rowKey="id"
                     loading={internalRes.loading}
                     columns={internalColumns}
                     dataSource={internalRes.data.items}
-                    locale={{ emptyText: <EmptyBlock description="暂无内部共享记录" /> }}
+                    locale={{ emptyText: <EmptyBlock description={internalRes.loading ? '正在加载' : internalRes.error ? '加载失败' : '暂无内部共享记录'} /> }}
                     pagination={{
                       current: page,
                       pageSize,
@@ -434,7 +482,8 @@ export default function SharesPage() {
                         setPageSize(nextSize);
                       },
                     }}
-                    scroll={{ x: 760 }}
+                    tableLayout={compact ? 'fixed' : undefined}
+                    scroll={compact ? undefined : { x: 760 }}
                   />
                 </>
               ),
@@ -446,6 +495,7 @@ export default function SharesPage() {
       <Modal
         open={editorOpen}
         width={720}
+        className="lists-modal"
         title={editing ? '编辑公开链接策略' : '新建公开链接'}
         okText={editing ? '保存策略' : '创建链接'}
         cancelText="取消"
@@ -475,7 +525,7 @@ export default function SharesPage() {
           </div>
           <div className="form-grid">
             <Form.Item label="过期时间" name="expires_at" extra="留空表示长期有效；治理策略可能强制最大期限">
-              <DatePicker showTime style={{ width: '100%' }} />
+              <DatePicker showTime popupClassName="share-expire-popup" style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item label="访问密码" name="password" extra={editing ? '留空表示不修改现有密码' : '可选；管理员可强制要求'}>
               <Input.Password autoComplete="new-password" />
@@ -490,10 +540,6 @@ export default function SharesPage() {
           <Form.Item label="要求邮箱验证码" name="require_otp" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Divider />
-          <Typography.Text type="secondary">
-            公开访问会话受 IP、密码、邮箱白名单和下载计数共同约束；配置不完整时会显示明确错误。
-          </Typography.Text>
         </Form>
       </Modal>
     </div>

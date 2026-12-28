@@ -7,6 +7,7 @@ import {
   Descriptions,
   Divider,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
@@ -23,7 +24,7 @@ import {
 } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { api, expectList } from '../api/client';
-import { EmptyBlock, PageHeading } from '../components/Common';
+import { EmptyBlock, ErrorBlock, LoadingBlock, PageHeading } from '../components/Common';
 import { AppIcon } from '../components/ui/AppIcon';
 import { CopyButton } from '../components/ui/CopyButton';
 import { useAsyncResource } from '../hooks/useAsyncResource';
@@ -32,6 +33,7 @@ import { usePreferences, type ThemeMode } from '../store/preferences';
 import { useSession } from '../store/session';
 import type { JsonRecord } from '../types';
 import { formatBytes, formatDate, keyOf, safeText } from '../utils';
+import '../styles/pages-account.css';
 
 interface ApiKeyRow extends JsonRecord {
   id: string;
@@ -113,6 +115,8 @@ export default function AccountPage() {
   const { me, info } = useSession();
   const { modal } = AntApp.useApp();
   const [activeTab, setActiveTab] = useState('overview');
+  // 窄屏表格不做横向滚动：次要列并到名称下方。
+  const compact = Grid.useBreakpoint().md === false;
 
   const themeMode = usePreferences((state) => state.themeMode);
   const setThemeMode = usePreferences((state) => state.setThemeMode);
@@ -459,6 +463,13 @@ export default function AccountPage() {
           <div>
             <strong>{safeText(row.name || row.prefix || row.id)}</strong>
             <small>{row.prefix ? `前缀 ${row.prefix}` : '明文不会再次显示'}</small>
+            {compact ? (
+              <span className="account-row-meta">
+                权限：{Array.isArray(row.scopes) ? row.scopes.join(', ') : safeText(row.permissions || row.scopes || '继承账号权限')}
+                <br />最近使用：{row.last_used_at ? formatDate(row.last_used_at) : '尚未使用'}
+                <br />过期时间：{row.expires_at ? formatDate(row.expires_at) : '不过期'}
+              </span>
+            ) : null}
           </div>
         </div>
       ),
@@ -484,7 +495,8 @@ export default function AccountPage() {
     },
     {
       title: '',
-      width: 72,
+      key: 'actions',
+      width: 76,
       align: 'right',
       render: (_value, row) => (
         <Tooltip title="撤销 API Key">
@@ -510,6 +522,13 @@ export default function AccountPage() {
           <div>
             <strong>{safeText(row.name || row.id)}</strong>
             <small className="mono">{row.fingerprint || '暂无指纹信息'}</small>
+            {compact ? (
+              <span className="account-row-meta">
+                {row.public_key ? <><span className="mono">{`${row.public_key.slice(0, 32)}${row.public_key.length > 32 ? '…' : ''}`}</span><br /></> : null}
+                最近使用：{row.last_used_at ? formatDate(row.last_used_at) : '尚未使用'}
+                <br />添加时间：{formatDate(row.created_at)}
+              </span>
+            ) : null}
           </div>
         </div>
       ),
@@ -534,7 +553,8 @@ export default function AccountPage() {
     },
     {
       title: '',
-      width: 72,
+      key: 'actions',
+      width: 76,
       align: 'right',
       render: (_value, row) => (
         <Tooltip title="删除 SSH 公钥">
@@ -566,11 +586,9 @@ export default function AccountPage() {
   }, [me?.groups]);
 
   return (
-    <div className="page-body fb-page-enter">
+    <div className="page-body account-page fb-page-enter">
       <PageHeading
-        eyebrow="IDENTITY & SECURITY"
         title="账号与安全"
-        description="查看身份和配额，管理两步验证、访问密钥、SFTP 公钥与界面偏好。"
         actions={(
           <Button
             icon={<AppIcon name="refresh" size="sm" />}
@@ -619,7 +637,7 @@ export default function AccountPage() {
                       {userQuota?.stale ? <Tag color="warning">统计待刷新</Tag> : null}
                     </div>
                     {quotaRes.error ? (
-                      <Alert type="warning" showIcon message="配额信息不可用" description={quotaRes.error} />
+                      <ErrorBlock compact title="配额信息不可用" error={quotaRes.error} onRetry={() => void quotaRes.reload()} />
                     ) : (
                       <>
                         <div className="quota-metric">
@@ -659,7 +677,7 @@ export default function AccountPage() {
                         { key: 'username', label: '账号', children: me?.user.username || '—' },
                         { key: 'email', label: '邮箱', children: me?.user.email || '未设置' },
                         { key: 'groups', label: '用户组', children: me?.groups?.map((group) => group.display_name || group.name).join('、') || '无' },
-                        { key: 'permissions', label: '权限', children: me?.permissions?.join(', ') || '由服务端返回' },
+                        { key: 'permissions', label: '权限', children: me?.permissions?.join(', ') || '—' },
                       ]}
                     />
                   </Card>
@@ -675,18 +693,20 @@ export default function AccountPage() {
                     <div className="security-icon"><AppIcon name="account" size="lg" /></div>
                     <div>
                       <h2>基于时间的一次性密码</h2>
-                      <p>使用认证器应用保护账号。启用状态以系统返回的安全配置为准。</p>
+                      <p>使用认证器应用保护账号。</p>
                     </div>
                     <Tag color={mfaEnabled === true ? 'green' : mfaEnabled === false ? 'default' : 'blue'}>
                       {mfaEnabled === true ? '已启用' : mfaEnabled === false ? '未启用' : '状态待确认'}
                     </Tag>
                   </div>
                   {mfaRes.error ? (
-                    <Alert className="section-alert" type="warning" showIcon message="两步验证状态不可用" description={mfaRes.error} />
+                    <div className="section-alert">
+                      <ErrorBlock compact title="两步验证状态不可用" error={mfaRes.error} onRetry={() => void mfaRes.reload()} />
+                    </div>
                   ) : null}
                   <div className="mfa-status-strip">
                     <span>可用恢复码 <strong>{mfaRecoveryCount}</strong> 个</span>
-                    {mfaLockedUntil ? <span className="danger-text">验证锁定至 {formatDate(mfaLockedUntil)}</span> : <span>认证器与恢复码由服务端校验</span>}
+                    {mfaLockedUntil ? <span className="danger-text">验证锁定至 {formatDate(mfaLockedUntil)}</span> : null}
                   </div>
 
                   {mfaSetup ? (
@@ -769,7 +789,7 @@ export default function AccountPage() {
                     <div className="security-icon"><AppIcon name="lock" size="lg" /></div>
                     <div>
                       <h2>修改登录密码</h2>
-                      <p>密码修改成功后服务端会清除当前 Cookie 会话，需要重新登录。</p>
+                      <p>修改成功后需要重新登录。</p>
                     </div>
                   </div>
                   <Form form={passwordForm} layout="vertical" requiredMark={false} onFinish={() => void changePassword()}>
@@ -819,26 +839,21 @@ export default function AccountPage() {
               children: (
                 <>
                   {apiKeyRes.error ? (
-                    <Alert
-                      type="warning"
-                      showIcon
-                      message="暂时无法加载 API Key"
-                      description={apiKeyRes.error}
-                      action={<Button size="small" onClick={() => void apiKeyRes.reload()}>重试</Button>}
-                    />
+                    <ErrorBlock compact title="暂时无法加载 API Key" error={apiKeyRes.error} onRetry={() => void apiKeyRes.reload()} />
                   ) : null}
                   <div className="table-toolbar">
-                    <span className="table-toolbar-note">API Key 适合脚本和 CLI；明文只在创建响应中出现一次。</span>
+                    <span className="table-toolbar-note">用于脚本和 CLI，明文只在创建时显示一次。</span>
                     <Button type="primary" icon={<AppIcon name="plus" size="sm" />} onClick={() => setApiKeyModal(true)}>创建 API Key</Button>
                   </div>
                   <Table<ApiKeyRow>
                     rowKey="id"
                     loading={apiKeyRes.loading}
-                    columns={apiKeyColumns}
+                    columns={compact ? apiKeyColumns.filter((column) => column.key === 'name' || column.key === 'actions') : apiKeyColumns}
+                    tableLayout={compact ? 'fixed' : undefined}
                     dataSource={apiKeyRes.data.items}
                     pagination={apiKeyRes.data.total > apiKeyRes.data.items.length ? { pageSize: 50, total: apiKeyRes.data.total } : false}
-                    locale={{ emptyText: <EmptyBlock description="尚未创建 API Key" /> }}
-                    scroll={{ x: 760 }}
+                    locale={{ emptyText: <EmptyBlock description={apiKeyRes.error ? '加载失败，请重试' : '尚未创建 API Key'} /> }}
+                    scroll={compact ? undefined : { x: 760 }}
                   />
                 </>
               ),
@@ -849,13 +864,7 @@ export default function AccountPage() {
               children: (
                 <>
                   {sshRes.error ? (
-                    <Alert
-                      type="warning"
-                      showIcon
-                      message="暂时无法加载 SSH 公钥"
-                      description={sshRes.error}
-                      action={<Button size="small" onClick={() => void sshRes.reload()}>重试</Button>}
-                    />
+                    <ErrorBlock compact title="暂时无法加载 SSH 公钥" error={sshRes.error} onRetry={() => void sshRes.reload()} />
                   ) : null}
                   <div className="table-toolbar">
                     <span className="table-toolbar-note">仅接受 OpenSSH 格式公钥。私钥始终保存在你的本地设备。</span>
@@ -864,11 +873,12 @@ export default function AccountPage() {
                   <Table<SshKeyRow>
                     rowKey="id"
                     loading={sshRes.loading}
-                    columns={sshColumns}
+                    columns={compact ? sshColumns.filter((column) => column.key === 'name' || column.key === 'actions') : sshColumns}
+                    tableLayout={compact ? 'fixed' : undefined}
                     dataSource={sshRes.data.items}
                     pagination={sshRes.data.total > sshRes.data.items.length ? { pageSize: 50, total: sshRes.data.total } : false}
-                    locale={{ emptyText: <EmptyBlock description="尚未添加 SSH 公钥" /> }}
-                    scroll={{ x: 760 }}
+                    locale={{ emptyText: <EmptyBlock description={sshRes.error ? '加载失败，请重试' : '尚未添加 SSH 公钥'} /> }}
+                    scroll={compact ? undefined : { x: 760 }}
                   />
                 </>
               ),
@@ -876,7 +886,11 @@ export default function AccountPage() {
             {
               key: 'groups',
               label: '用户组配额',
-              children: groupQuotas.length ? (
+              children: quotaRes.loading && !groupQuotas.length ? (
+                <LoadingBlock text="正在加载配额" />
+              ) : quotaRes.error && !groupQuotas.length ? (
+                <ErrorBlock compact title="用户组配额加载失败" error={quotaRes.error} onRetry={() => void quotaRes.reload()} />
+              ) : groupQuotas.length ? (
                 <div className="quota-group-grid">
                   {groupQuotas.map((entry) => {
                     const used = Number(entry.bytes || 0);
@@ -902,7 +916,7 @@ export default function AccountPage() {
                     );
                   })}
                 </div>
-              ) : <EmptyBlock description={quotaRes.error || '当前账号没有可显示的用户组配额'} />,
+              ) : <EmptyBlock description="当前账号没有可显示的用户组配额" />,
             },
             {
               key: 'preferences',
@@ -912,14 +926,15 @@ export default function AccountPage() {
                   <div className="security-panel-head">
                     <div className="security-icon"><AppIcon name="sun" size="lg" /></div>
                     <div>
-                      <h2>工作台外观与无障碍偏好</h2>
-                      <p>仅保存在当前浏览器本地，实时作用于全局主题、动效和存储空间排列。</p>
+                      <h2>外观与无障碍偏好</h2>
+                      <p>仅保存在当前浏览器。</p>
                     </div>
                   </div>
                   <Space direction="vertical" size={18} style={{ width: '100%' }}>
                     <div>
                       <div className="dialog-hint" style={{ marginBottom: 8 }}>主题模式</div>
                       <Segmented<ThemeMode>
+                        block
                         value={themeMode}
                         onChange={setThemeMode}
                         options={[
@@ -931,10 +946,10 @@ export default function AccountPage() {
                     </div>
                     <div className="mfa-status-strip">
                       <div>
-                        <strong>减弱动态效果（Reduced Motion）</strong>
+                        <strong>减弱动态效果</strong>
                         <div className="muted small">关闭页面切换、卡片悬浮和弹层过渡动画</div>
                       </div>
-                      <Switch checked={reducedMotion} onChange={setReducedMotion} />
+                      <Switch aria-label="减弱动态效果" checked={reducedMotion} onChange={setReducedMotion} />
                     </div>
                     <div className="mfa-status-strip">
                       <div>

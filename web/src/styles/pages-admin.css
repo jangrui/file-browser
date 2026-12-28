@@ -1,0 +1,228 @@
+/* 管理端：中性画布、细边框、无卡片阴影。 */
+.admin-page .admin-nav {
+  box-shadow: none;
+}
+
+.admin-page .admin-nav-group > span {
+  font-size: var(--fb-text-2xs);
+  font-weight: var(--fb-weight-semibold);
+  letter-spacing: 0;
+}
+
+.admin-page .admin-content .page-heading h2,
+.admin-page .admin-overview-head h2 {
+  margin-top: 0;
+  font-size: var(--fb-text-xl);
+  font-weight: var(--fb-weight-semibold);
+  letter-spacing: 0;
+}
+
+/* 总览面板写在 AdminPage.tsx 里：眉题和重复说明只用样式隐藏。 */
+.admin-page .admin-overview-head .page-eyebrow,
+.admin-page .admin-overview-head p {
+  display: none;
+}
+
+.admin-page .admin-identity,
+.admin-page .admin-quick-action,
+.admin-page .feature-strip,
+.admin-page .audit-filter,
+.admin-page .cluster-summary .ant-card {
+  background: var(--fb-bg-surface);
+  border: 1px solid var(--fb-border);
+  box-shadow: none;
+}
+
+.admin-page .admin-quick-action:hover {
+  background: var(--fb-bg-surface-hover);
+  transform: none;
+}
+
+.admin-page .admin-identity span,
+.admin-page .admin-identity small,
+.admin-page .admin-quick-action small {
+  font-size: var(--fb-text-xs);
+}
+
+.admin-page .admin-quick-action strong {
+  font-size: var(--fb-text-base);
+}
+
+.admin-page .feature-strip > div:first-child span {
+  font-size: var(--fb-text-xs);
+  font-weight: var(--fb-weight-medium);
+  letter-spacing: 0;
+}
+
+.admin-page .admin-toolbar-end {
+  justify-content: flex-end;
+}
+
+/* 窄屏堆叠表格 */
+.admin-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-stack code,
+.admin-stack .ant-tag {
+  white-space: normal;
+}
+
+.admin-stack-primary {
+  font-weight: var(--fb-weight-medium);
+}
+
+.admin-stack-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fb-space-1) var(--fb-space-3);
+  margin: var(--fb-space-1) 0 0;
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+}
+
+.admin-stack-meta > div {
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+  gap: var(--fb-space-1);
+}
+
+.admin-stack-meta dt {
+  flex: 0 0 auto;
+  color: var(--fb-text-subtle);
+}
+
+.admin-stack-meta dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.admin-stack-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 导航换行铺开，所有入口一屏可见，不用左右滑动找。 */
+@media (max-width: 980px) {
+  .admin-page .admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page .admin-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: var(--fb-space-1);
+    overflow: visible;
+    padding: var(--fb-space-2);
+  }
+
+  .admin-page .admin-nav-group {
+    display: contents;
+  }
+
+  .admin-page .admin-nav-group button {
+    min-width: 0;
+    min-height: var(--fb-touch-size);
+    justify-content: center;
+    padding: 0 var(--fb-space-1);
+    font-size: var(--fb-text-sm);
+  }
+
+  .admin-page .admin-nav-group button .anticon {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-page .admin-content {
+    padding: var(--fb-space-3);
+  }
+
+  .admin-page .page-heading-actions,
+  .admin-page .page-heading-actions .ant-space {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .admin-page .table-toolbar {
+    flex-wrap: wrap;
+    gap: var(--fb-space-2);
+  }
+
+  .admin-page .table-toolbar .ant-input-search,
+  .admin-page .table-toolbar > .ant-select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .admin-page .audit-filter {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--fb-space-2);
+  }
+
+  .admin-page .audit-filter .ant-form-item {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .admin-page .audit-filter .ant-form-item:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .admin-page .audit-filter .ant-input-affix-wrapper,
+  .admin-page .audit-filter .ant-input,
+  .admin-page .audit-filter .ant-select {
+    width: 100%;
+  }
+
+  .admin-page .ant-pagination {
+    flex-wrap: wrap;
+    row-gap: var(--fb-space-2);
+  }
+
+  .admin-page .ant-pagination-item,
+  .admin-page .ant-pagination-prev,
+  .admin-page .ant-pagination-next,
+  .admin-page .ant-pagination-jump-prev,
+  .admin-page .ant-pagination-jump-next,
+  .admin-page .ant-pagination-item-link {
+    min-width: var(--fb-touch-size);
+    height: var(--fb-touch-size);
+    line-height: var(--fb-touch-size);
+  }
+
+  /* 开关视觉尺寸不变，扩大点击区域。 */
+  .admin-page .ant-switch::after,
+  .admin-modal .ant-switch::after {
+    position: absolute;
+    inset: -11px 0;
+    content: '';
+  }
+
+  .admin-modal .ant-modal-close {
+    width: var(--fb-touch-size);
+    height: var(--fb-touch-size);
+  }
+
+  .admin-drawer .ant-drawer-header,
+  .admin-drawer .ant-drawer-body {
+    padding: var(--fb-space-3);
+  }
+
+  .admin-drawer .ant-btn,
+  .admin-drawer .ant-drawer-close {
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+  }
+
+  .admin-drawer .ant-typography-copy {
+    display: inline-flex;
+    min-width: var(--fb-touch-size);
+    min-height: var(--fb-touch-size);
+    align-items: center;
+    justify-content: center;
+  }
+}

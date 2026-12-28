@@ -851,8 +851,8 @@
   .ant-modal .ant-input-number,
   .ant-modal .ant-select-single,
   .ant-modal .ant-picker,
-  .app-main input.ant-input,
-  .ant-modal input.ant-input,
+  .app-main input.ant-input:not(.ant-input-affix-wrapper input),
+  .ant-modal input.ant-input:not(.ant-input-affix-wrapper input),
   .app-main .ant-tabs-tab {
     min-height: var(--fb-touch-size);
   }
@@ -868,4 +868,14 @@
   .ant-modal textarea {
     font-size: var(--fb-text-lg) !important;
   }
+}
+
+.admin-nav {
+  scrollbar-color: var(--fb-border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.public-workspace .shared-single-file.ant-card {
+  border: 0;
+  box-shadow: none;
 }

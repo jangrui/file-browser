@@ -439,7 +439,7 @@ function SidebarContent({ onNavigate, collapsed = false, onToggleCollapse }: Sid
         <BrandMark branding={info?.branding} variant="sidebar" />
         <div className="brand-copy">
           <strong>{info?.branding?.name || '文件管理'}</strong>
-          <span>自托管文件空间</span>
+          <span>{info?.branding?.subtitle || '自托管文件空间'}</span>
         </div>
         {onToggleCollapse ? (
           <Button

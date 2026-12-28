@@ -242,9 +242,9 @@ body.sidebar-resizing .app-workspace {
   height: 38px;
   place-items: center;
   overflow: hidden;
-  color: var(--fb-primary-deep);
-  background: #dfeee9;
-  border-radius: var(--fb-radius-lg) var(--fb-radius-xs) var(--fb-radius-lg) var(--fb-radius-xs);
+  color: var(--fb-text-on-primary);
+  background: var(--fb-primary);
+  border-radius: var(--fb-radius-md);
   font-size: var(--fb-text-md);
   font-weight: 800;
   letter-spacing: -0.03em;

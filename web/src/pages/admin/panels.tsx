@@ -32,7 +32,10 @@ import {
   AdminSectionIntro,
   JsonResourcePanel,
   SingletonJsonPanel,
+  stackColumns,
+  useCompact,
 } from './common';
+import '../../styles/pages-admin.css';
 
 function asRecord(value: unknown): JsonRecord {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : {};
@@ -51,6 +54,7 @@ function stringList(value: unknown): string[] {
 }
 
 export function SettingsPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const { modal } = AntApp.useApp();
   const [rows, setRows] = useState<SettingEntry[]>([]);
@@ -205,9 +209,8 @@ export function SettingsPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="SYSTEM SETTINGS"
         title="平台设置"
-        description="设置按模块键值存储。敏感值由后端加密，列表只返回脱敏占位；前端不会推断或模拟配置成功。"
+        description="按模块键值存储，敏感值加密保存，列表中脱敏显示。"
         actions={(
           <Space>
             <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRefreshTick((current) => current + 1)}>刷新</Button>
@@ -237,14 +240,15 @@ export function SettingsPanel() {
       <Table<SettingEntry>
         rowKey="key"
         loading={loading}
-        columns={columns}
+        columns={stackColumns(columns, compact, 0)}
         dataSource={rows}
         pagination={false}
-        locale={{ emptyText: <EmptyBlock description="没有匹配的平台设置" /> }}
-        scroll={{ x: 900 }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : '没有匹配的平台设置'} /> }}
+        scroll={compact ? undefined : { x: 900 }}
       />
 
       <Modal
+        rootClassName="admin-modal"
         open={editorOpen}
         title={editingKey ? '编辑平台设置' : '新建平台设置'}
         okText={editingKey ? '保存' : '创建'}
@@ -299,6 +303,7 @@ interface AuditRow extends JsonRecord {
 }
 
 export function AuditPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -389,9 +394,8 @@ export function AuditPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="AUDIT TRAIL"
         title="审计日志"
-        description="跨 HTTP、TUS、SFTP、WebDAV、WOPI、任务和分享协议查询安全事件。导出沿用当前筛选条件。"
+        description="查询各访问协议的安全事件，导出沿用当前筛选条件。"
         actions={(
           <Space>
             <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRefreshTick((current) => current + 1)}>刷新</Button>
@@ -430,14 +434,15 @@ export function AuditPanel() {
           showIcon
           message="审计接口不可用"
           description={error}
+          action={<Button size="small" onClick={() => setRefreshTick((current) => current + 1)}>重试</Button>}
         />
       ) : null}
       <Table<AuditRow>
         rowKey={(row) => rowKey(row)}
         loading={loading}
-        columns={columns}
+        columns={stackColumns(columns, compact, 0)}
         dataSource={rows}
-        locale={{ emptyText: <EmptyBlock description="没有匹配的审计记录" /> }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : '没有匹配的审计记录'} /> }}
         pagination={{
           current: page,
           pageSize,
@@ -450,7 +455,7 @@ export function AuditPanel() {
             setPageSize(nextSize);
           },
         }}
-        scroll={{ x: 1000 }}
+        scroll={compact ? undefined : { x: 1000 }}
       />
     </div>
   );
@@ -468,7 +473,6 @@ export function SecurityPanel() {
               resource="security/ip-lists"
               title="IP 白名单与黑名单"
               description="管理来源地址规则。allow 优先放行，deny 拒绝；CIDR 由后端规范化并校验。"
-              eyebrow="NETWORK SECURITY"
               help="IP 规则会影响登录、文件访问或分享访问；上线前请确认不会锁死当前管理员来源。"
               fields={[
                 {
@@ -501,7 +505,6 @@ export function SecurityPanel() {
               resource="security/bans"
               title="安全封禁"
               description="查看防爆破等策略产生的封禁记录，并在后端允许时解除。"
-              eyebrow="SECURITY BANS"
               fields={[
                 { key: 'kind', label: '类型' },
                 { key: 'subject', label: '封禁对象', wide: true },
@@ -527,7 +530,6 @@ export function SecurityPanel() {
               endpoint="/admin/security/settings"
               title="安全策略参数"
               description="读取并更新限流、封禁、密码和 IP 策略。保存前请核对外层模块契约。"
-              eyebrow="SECURITY POLICY"
             />
           ),
         },
@@ -581,6 +583,7 @@ interface EventRuleForm {
 }
 
 export function EventsPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const { modal } = AntApp.useApp();
   const [activeTab, setActiveTab] = useState('rules');
@@ -847,6 +850,7 @@ export function EventsPanel() {
           <Button
             type="text"
             icon={<AppIcon name="retry" size="sm" />}
+            aria-label="重试失败运行"
             disabled={!['failed', 'error'].includes(String(run.status))}
             onClick={() => void retryRun(run)}
           />
@@ -858,9 +862,8 @@ export function EventsPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="EVENT MANAGER"
         title="事件规则"
-        description="规则、条件和动作均连接事件模块。运行记录展示真实执行状态，不把已排队请求当作执行成功。"
+        description="配置触发器、条件与动作；执行结果以运行记录为准。"
       />
       <Tabs
         activeKey={activeTab}
@@ -878,15 +881,15 @@ export function EventsPanel() {
                     <Button type="primary" icon={<AppIcon name="plus" size="sm" />} onClick={openCreateRule}>新建规则</Button>
                   </Space>
                 </div>
-                {ruleError ? <Alert className="section-alert" type="error" showIcon message="事件规则接口不可用" description={ruleError} /> : null}
+                {ruleError ? <Alert className="section-alert" type="error" showIcon message="事件规则接口不可用" description={ruleError} action={<Button size="small" onClick={() => setRuleRefresh((current) => current + 1)}>重试</Button>} /> : null}
                 <Table<EventRule>
                   rowKey={(rule) => String(rule.id)}
                   loading={ruleLoading}
-                  columns={ruleColumns}
+                  columns={stackColumns(ruleColumns, compact, 0)}
                   dataSource={rules}
                   pagination={false}
-                  locale={{ emptyText: <EmptyBlock description="尚未配置事件规则" /> }}
-                  scroll={{ x: 980 }}
+                  locale={{ emptyText: <EmptyBlock description={ruleError ? '加载失败，请重试' : '尚未配置事件规则'} /> }}
+                  scroll={compact ? undefined : { x: 980 }}
                 />
               </>
             ),
@@ -899,7 +902,6 @@ export function EventsPanel() {
                 resource="event-actions"
                 title="事件动作"
                 description="动作包含 webhook、邮件、文件操作、保留、配额、ICAP、PGP 等类型；以模块原始 JSON 字段提交。"
-                eyebrow="EVENT ACTIONS"
                 help="删除仍被规则引用的动作会由后端返回冲突错误。"
               />
             ),
@@ -909,17 +911,16 @@ export function EventsPanel() {
             label: '运行记录',
             children: (
               <>
-                <div className="table-toolbar">
-                  <span className="table-toolbar-note">展示真实执行状态与错误</span>
+                <div className="table-toolbar admin-toolbar-end">
                   <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRunRefresh((current) => current + 1)}>刷新</Button>
                 </div>
-                {runError ? <Alert className="section-alert" type="error" showIcon message="运行记录接口不可用" description={runError} /> : null}
+                {runError ? <Alert className="section-alert" type="error" showIcon message="运行记录接口不可用" description={runError} action={<Button size="small" onClick={() => setRunRefresh((current) => current + 1)}>重试</Button>} /> : null}
                 <Table<EventRun>
                   rowKey={(run) => String(run.id)}
                   loading={runLoading}
-                  columns={runColumns}
+                  columns={stackColumns(runColumns, compact, 3)}
                   dataSource={runs}
-                  locale={{ emptyText: <EmptyBlock description="暂无事件运行记录" /> }}
+                  locale={{ emptyText: <EmptyBlock description={runError ? '加载失败，请重试' : '暂无事件运行记录'} /> }}
                   pagination={{
                     current: runPage,
                     pageSize: 50,
@@ -927,7 +928,7 @@ export function EventsPanel() {
                     showSizeChanger: false,
                     onChange: setRunPage,
                   }}
-                  scroll={{ x: 1040 }}
+                  scroll={compact ? undefined : { x: 1040 }}
                 />
               </>
             ),
@@ -940,7 +941,6 @@ export function EventsPanel() {
                 endpoint="/admin/event-settings/webhook"
                 title="Webhook 出站策略"
                 description="更新超时、响应体上限、允许的 CIDR 和私网访问策略。"
-                eyebrow="EVENT EGRESS"
               />
             ),
           },
@@ -952,7 +952,6 @@ export function EventsPanel() {
                 endpoint="/admin/event-settings/smtp"
                 title="事件邮件 SMTP"
                 description="该配置只用于事件邮件动作；分享验证码 SMTP 仍由分享模块设置管理。密码字段不会回显。"
-                eyebrow="EVENT MAIL"
               />
             ),
           },
@@ -960,6 +959,7 @@ export function EventsPanel() {
       />
 
       <Modal
+        rootClassName="admin-modal"
         open={ruleModal}
         title={editingRule ? '编辑事件规则' : '新建事件规则'}
         okText={editingRule ? '保存' : '创建'}
@@ -1047,6 +1047,7 @@ interface ClusterSettings {
 }
 
 export function ClusterPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const [nodes, setNodes] = useState<ClusterNode[]>([]);
   const [nodeTotal, setNodeTotal] = useState(0);
@@ -1131,12 +1132,11 @@ export function ClusterPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="HIGH AVAILABILITY"
         title="集群与高可用"
         description="查看节点心跳、数据库锁、设置轮询和 WOPI 状态共享能力，并调整心跳参数。"
         actions={<Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRefreshTick((current) => current + 1)}>刷新</Button>}
       />
-      {error ? <Alert className="section-alert" type="warning" showIcon message="部分集群接口不可用" description={error} /> : null}
+      {error ? <Alert className="section-alert" type="warning" showIcon message="部分集群接口不可用" description={error} action={<Button size="small" onClick={() => setRefreshTick((current) => current + 1)}>重试</Button>} /> : null}
       <Row gutter={[16, 16]} className="cluster-summary">
         <Col xs={24} lg={8}>
           <Card bordered={false} loading={loading}>
@@ -1168,11 +1168,11 @@ export function ClusterPanel() {
       <Table<ClusterNode>
         rowKey="id"
         loading={loading}
-        columns={nodeColumns}
+        columns={stackColumns(nodeColumns, compact, 0)}
         dataSource={nodes}
         pagination={false}
-        locale={{ emptyText: <EmptyBlock description="尚未收到节点心跳" /> }}
-        scroll={{ x: 780 }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : '尚未收到节点心跳'} /> }}
+        scroll={compact ? undefined : { x: 780 }}
       />
       <DividerSection />
       <Card
@@ -1232,6 +1232,7 @@ interface QuotaRow extends JsonRecord {
 }
 
 export function QuotaPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const { modal } = AntApp.useApp();
   const [rows, setRows] = useState<QuotaRow[]>([]);
@@ -1313,7 +1314,6 @@ export function QuotaPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="CAPACITY"
         title="配额"
         description="查看用户与用户组的空间和文件数用量，并触发后端全量重算。"
         actions={(
@@ -1323,14 +1323,14 @@ export function QuotaPanel() {
           </Space>
         )}
       />
-      {error ? <Alert className="section-alert" type="error" showIcon message="配额接口不可用" description={error} /> : null}
+      {error ? <Alert className="section-alert" type="error" showIcon message="配额接口不可用" description={error} action={<Button size="small" onClick={() => setRefreshTick((current) => current + 1)}>重试</Button>} /> : null}
       {limitations.map((item) => <Alert key={item} className="admin-help" type="info" showIcon message={item} />)}
       <Table<QuotaRow>
         rowKey={(row) => String(row.key || `${row.kind}-${row.subject_id}`)}
         loading={loading}
-        columns={columns}
+        columns={stackColumns(columns, compact, 1)}
         dataSource={rows}
-        locale={{ emptyText: <EmptyBlock description="暂无配额统计" /> }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : '暂无配额统计'} /> }}
         pagination={{
           current: page,
           pageSize,
@@ -1342,7 +1342,7 @@ export function QuotaPanel() {
             setPageSize(nextSize);
           },
         }}
-        scroll={{ x: 1100 }}
+        scroll={compact ? undefined : { x: 1100 }}
       />
     </div>
   );
@@ -1400,6 +1400,7 @@ interface ImapForm {
 }
 
 export function ImapPanel() {
+  const compact = useCompact();
   const feedback = useFeedback();
   const { modal } = AntApp.useApp();
   const [activeTab, setActiveTab] = useState('accounts');
@@ -1677,7 +1678,6 @@ export function ImapPanel() {
   return (
     <div>
       <AdminSectionIntro
-        eyebrow="ENTERPRISE INGEST"
         title="IMAP 邮件附件入库"
         description="配置 TLS 邮箱轮询、发件人白名单与目标目录。手动运行只代表任务已排队，入库结果以运行记录为准。"
         actions={(
@@ -1699,18 +1699,18 @@ export function ImapPanel() {
             label: '邮箱账户',
             children: (
               <>
-                {accountError ? <Alert className="section-alert" type="error" showIcon message="IMAP 账户接口不可用" description={accountError} /> : null}
+                {accountError ? <Alert className="section-alert" type="error" showIcon message="IMAP 账户接口不可用" description={accountError} action={<Button size="small" onClick={() => setAccountRefresh((current) => current + 1)}>重试</Button>} /> : null}
                 <div className="table-toolbar">
                   <span className="table-toolbar-note">共 {accountTotal} 个账户；密码只写不读</span>
                 </div>
                 <Table<ImapAccount>
                   rowKey={(account) => String(account.id)}
                   loading={accountLoading}
-                  columns={accountColumns}
+                  columns={stackColumns(accountColumns, compact, 0)}
                   dataSource={accounts}
                   pagination={false}
-                  locale={{ emptyText: <EmptyBlock description="尚未配置 IMAP 入库账户" /> }}
-                  scroll={{ x: 1040 }}
+                  locale={{ emptyText: <EmptyBlock description={accountError ? '加载失败，请重试' : '尚未配置 IMAP 入库账户'} /> }}
+                  scroll={compact ? undefined : { x: 1040 }}
                 />
               </>
             ),
@@ -1734,13 +1734,13 @@ export function ImapPanel() {
                   />
                   <Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRunRefresh((current) => current + 1)}>刷新</Button>
                 </div>
-                {runError ? <Alert className="section-alert" type="error" showIcon message="IMAP 运行记录接口不可用" description={runError} /> : null}
+                {runError ? <Alert className="section-alert" type="error" showIcon message="IMAP 运行记录接口不可用" description={runError} action={<Button size="small" onClick={() => setRunRefresh((current) => current + 1)}>重试</Button>} /> : null}
                 <Table<ImapRun>
                   rowKey={(run) => String(run.id)}
                   loading={runLoading}
-                  columns={runColumns}
+                  columns={stackColumns(runColumns, compact, 2)}
                   dataSource={runs}
-                  locale={{ emptyText: <EmptyBlock description="暂无 IMAP 入库运行记录" /> }}
+                  locale={{ emptyText: <EmptyBlock description={runError ? '加载失败，请重试' : '暂无 IMAP 入库运行记录'} /> }}
                   pagination={{
                     current: runPage,
                     pageSize: 50,
@@ -1748,7 +1748,7 @@ export function ImapPanel() {
                     showSizeChanger: false,
                     onChange: setRunPage,
                   }}
-                  scroll={{ x: 1100 }}
+                  scroll={compact ? undefined : { x: 1100 }}
                 />
               </>
             ),
@@ -1757,6 +1757,7 @@ export function ImapPanel() {
       />
 
       <Modal
+        rootClassName="admin-modal"
         open={editorOpen}
         title={editing ? '编辑 IMAP 入库账户' : '新建 IMAP 入库账户'}
         okText={editing ? '保存' : '创建'}
@@ -1766,13 +1767,6 @@ export function ImapPanel() {
         onOk={() => void saveAccount()}
         onCancel={() => setEditorOpen(false)}
       >
-        <Alert
-          className="admin-help"
-          type="info"
-          showIcon
-          message="字段来自 IMAP 模块当前实现"
-          description="连接、附件解析和目录写入由后端在运行任务中执行。页面不会显示“连接成功”，除非运行记录状态确实为 success。"
-        />
         <Form<ImapForm> form={form} layout="vertical" requiredMark={false}>
           <Row gutter={16}>
             <Col xs={24} md={12}>

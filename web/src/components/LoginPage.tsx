@@ -75,13 +75,16 @@ export default function LoginPage() {
       <div className="login-panel">
         <div className="login-brand">
           <BrandMark branding={brand} variant="login" />
-          <strong>{brandName}</strong>
+          <div className="login-brand-text">
+            <strong>{brandName}</strong>
+            {brand?.subtitle ? <small>{brand.subtitle}</small> : null}
+          </div>
         </div>
         <Card className="login-card">
           <header className="login-card-heading">
-            <Typography.Title level={1}>登录工作台</Typography.Title>
+            <Typography.Title level={1}>{brand?.login_title || '登录工作台'}</Typography.Title>
             <Typography.Paragraph>
-              {oidcProviders.length ? '使用单点登录，或输入账号继续。' : '使用平台账号登录。'}
+              {brand?.login_description || (oidcProviders.length ? '使用单点登录，或输入账号继续。' : '使用平台账号登录。')}
             </Typography.Paragraph>
           </header>
 

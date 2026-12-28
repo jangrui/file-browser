@@ -64,6 +64,10 @@ export interface Branding {
   primary_color?: string;
   footer?: string;
   login_notice?: string;
+  subtitle?: string;
+  login_title?: string;
+  login_description?: string;
+  default_theme?: string;
 }
 
 export interface SystemInfo {

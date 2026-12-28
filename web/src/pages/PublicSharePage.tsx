@@ -6,6 +6,7 @@ import {
   Card,
   Empty,
   Form,
+  Grid,
   Input,
   Pagination,
   Result,
@@ -24,8 +25,10 @@ import { AppIcon } from '../components/ui/AppIcon';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ThemeSwitcher } from '../components/ui/ThemeSwitcher';
 import { formatError, useFeedback } from '../hooks/useFeedback';
+import { useSession } from '../store/session';
 import type { FileInfo } from '../types';
 import { formatBytes, formatDate, normalizePath, pathParts } from '../utils';
+import '../styles/pages-account.css';
 
 interface AccessForm {
   password?: string;
@@ -65,6 +68,14 @@ function publicFile(file: FileInfo): FileInfo {
 export default function PublicSharePage() {
   const { token = '' } = useParams();
   const feedback = useFeedback();
+  const brand = useSession((state) => state.info?.branding);
+  const brandName = brand?.name || '文件工作台';
+  const refreshInfo = useSession((state) => state.refreshInfo);
+  // 分享页不走登录引导，单独读取公开的品牌信息；读取失败时沿用默认名称。
+  useEffect(() => {
+    void refreshInfo().catch(() => undefined);
+  }, [refreshInfo]);
+  const compact = Grid.useBreakpoint().md === false;
   const [form] = Form.useForm<AccessForm>();
   const [info, setInfo] = useState<ShareInfoExtended | null>(null);
   const [loading, setLoading] = useState(true);
@@ -258,12 +269,18 @@ export default function PublicSharePage() {
   const columns: TableColumnsType<FileInfo> = [
     {
       title: '名称',
+      key: 'name',
       dataIndex: 'name',
       ellipsis: true,
       render: (_value, item) => (
         <button type="button" className="file-name-button public-file-name" onClick={() => openItem(item)}>
           <FileIcon file={item} />
           <span>{item.name}</span>
+          {compact ? (
+            <small className="public-row-meta">
+              {item.is_dir ? '文件夹' : formatBytes(item.size)} · {formatDate(item.mod_time)}
+            </small>
+          ) : null}
         </button>
       ),
     },
@@ -281,6 +298,7 @@ export default function PublicSharePage() {
     },
     {
       title: '',
+      key: 'actions',
       width: 76,
       align: 'right',
       render: (_value, item) => (item.is_dir ? (
@@ -298,7 +316,7 @@ export default function PublicSharePage() {
     return (
       <main className="public-share-page public-state">
         <Spin size="large" />
-        <span>正在验证分享链接</span>
+        <span role="status">正在验证分享链接</span>
       </main>
     );
   }
@@ -310,7 +328,12 @@ export default function PublicSharePage() {
           status="warning"
           title="无法打开这个分享"
           subTitle={error || '分享信息为空。链接可能已失效、过期，或当前网络不在允许范围内。'}
-          extra={<Button href="/login">进入文件工作台</Button>}
+          extra={(
+            <Space wrap>
+              <Button type="primary" onClick={() => window.location.reload()}>重试</Button>
+              <Button href="/login">进入{brandName}</Button>
+            </Space>
+          )}
         />
       </main>
     );
@@ -318,77 +341,72 @@ export default function PublicSharePage() {
 
   if (!authenticated) {
     return (
-      <main className="public-share-page access-page fb-fade-enter">
-        <section className="public-intro">
-          <div className="public-brand">
-            <BrandMark variant="public" />
-            <div>
-              <strong>File Browser</strong>
-              <small>受控文件分享</small>
-            </div>
+      <main className="login-page share-access fb-fade-enter">
+        <div className="login-theme-corner">
+          <ThemeSwitcher showLabel />
+        </div>
+        <div className="login-panel">
+          <div className="login-brand">
+            <BrandMark branding={brand} variant="login" />
+            <strong>{brandName}</strong>
           </div>
-          <div>
-            <p className="login-kicker">PROTECTED SHARE</p>
-            <h1>{title}</h1>
-            <p>该分享要求额外验证。凭据只用于当前链接，不会延长或升级你的账号权限。</p>
-          </div>
-          <Space wrap>
-            <Tag>{modeLabel[String(info.mode)] || info.mode || '访问策略由服务端返回'}</Tag>
-            {info.expires_at ? <Tag>有效期至 {formatDate(info.expires_at)}</Tag> : <Tag>未设置到期时间</Tag>}
-          </Space>
-        </section>
+          <Card className="login-card">
+            <header className="login-card-heading">
+              <Typography.Title level={1}>{title}</Typography.Title>
+              <Typography.Paragraph>
+                {needsPassword && needsEmail ? '需要分享密码和邮箱验证码。' : needsPassword ? '请输入分享密码。' : '请使用白名单邮箱完成验证。'}
+              </Typography.Paragraph>
+              <Space wrap size={[6, 6]}>
+                <Tag>{modeLabel[String(info.mode)] || info.mode || '受控分享'}</Tag>
+                <Tag>{info.expires_at ? `有效期至 ${formatDate(info.expires_at)}` : '长期有效'}</Tag>
+              </Space>
+            </header>
 
-        <Card bordered={false} className="public-access-card">
-          <div className="security-panel-head compact-head">
-            <div className="security-icon"><AppIcon name="account" size="lg" /></div>
-            <div>
-              <h2>验证访问权限</h2>
-              <p>{needsPassword && needsEmail ? '需要分享密码和邮箱验证码。' : needsPassword ? '请输入分享密码。' : '请使用白名单邮箱完成验证。'}</p>
-            </div>
-          </div>
-          {authError ? <Alert type="error" showIcon message={authError} /> : null}
-          <Form form={form} layout="vertical" requiredMark={false} onFinish={() => void authenticate()}>
-            {needsPassword ? (
-              <Form.Item
-                label="分享密码"
-                name="password"
-                rules={[{ required: true, message: '请输入分享密码' }]}
-              >
-                <Input.Password prefix={<AppIcon name="lock" size="sm" />} autoComplete="current-password" />
-              </Form.Item>
-            ) : null}
-            {needsEmail ? (
-              <>
+            {authError ? <Alert type="error" showIcon className="login-alert" message={authError} /> : null}
+            <Form form={form} layout="vertical" requiredMark={false} size="large" onFinish={() => void authenticate()}>
+              {needsPassword ? (
                 <Form.Item
-                  label="邮箱"
-                  name="email"
-                  extra={info.emails?.length ? `仅限：${info.emails.join('、')}` : '请输入分享白名单中的邮箱'}
-                  rules={[
-                    { required: true, message: '请输入邮箱' },
-                    { type: 'email', message: '邮箱格式不正确' },
-                  ]}
+                  label="分享密码"
+                  name="password"
+                  rules={[{ required: true, message: '请输入分享密码' }]}
                 >
-                  <Input prefix={<AppIcon name="mail" size="sm" />} autoComplete="email" />
+                  <Input.Password prefix={<AppIcon name="lock" size="sm" />} autoComplete="current-password" />
                 </Form.Item>
-                <div className="otp-row">
+              ) : null}
+              {needsEmail ? (
+                <>
                   <Form.Item
-                    label="邮箱验证码"
-                    name="code"
-                    rules={[{ required: true, message: '请输入邮箱验证码' }]}
+                    label="邮箱"
+                    name="email"
+                    extra={info.emails?.length ? `仅限：${info.emails.join('、')}` : '请输入分享白名单中的邮箱'}
+                    rules={[
+                      { required: true, message: '请输入邮箱' },
+                      { type: 'email', message: '邮箱格式不正确' },
+                    ]}
                   >
-                    <Input autoComplete="one-time-code" maxLength={8} />
+                    <Input prefix={<AppIcon name="mail" size="sm" />} autoComplete="email" />
                   </Form.Item>
-                  <Button loading={otpSending} onClick={() => void sendOtp()}>
-                    {otpSent ? '重新发送' : '获取验证码'}
-                  </Button>
-                </div>
-              </>
-            ) : null}
-            <Button type="primary" htmlType="submit" block size="large" loading={authing}>
-              验证并打开
-            </Button>
-          </Form>
-        </Card>
+                  <div className="otp-row">
+                    <Form.Item
+                      label="邮箱验证码"
+                      name="code"
+                      rules={[{ required: true, message: '请输入邮箱验证码' }]}
+                    >
+                      <Input autoComplete="one-time-code" maxLength={8} />
+                    </Form.Item>
+                    <Button loading={otpSending} onClick={() => void sendOtp()}>
+                      {otpSent ? '重新发送' : '获取验证码'}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+              <Button type="primary" htmlType="submit" block size="large" loading={authing}>
+                验证并打开
+              </Button>
+            </Form>
+          </Card>
+          {brand?.footer ? <footer className="login-footer">{brand.footer}</footer> : null}
+        </div>
       </main>
     );
   }
@@ -397,10 +415,10 @@ export default function PublicSharePage() {
     <main className="public-share-page fb-fade-enter">
       <header className="public-header">
         <div className="public-brand">
-          <BrandMark variant="public" />
+          <BrandMark branding={brand} variant="public" />
           <div>
             <strong>{title}</strong>
-            <small>文件分享</small>
+            <small>{brandName} · 文件分享</small>
           </div>
         </div>
         <Space wrap>
@@ -419,7 +437,7 @@ export default function PublicSharePage() {
             <FileIcon file={{ name: title, path: '/', size: 0, is_dir: false, mod_time: '' }} size={42} />
             <div>
               <h1>{title}</h1>
-              <p>可下载此文件，访问次数和有效期由分享设置限制。</p>
+              <p>{info.expires_at ? `有效期至 ${formatDate(info.expires_at)}` : '长期有效'}</p>
             </div>
             <Button type="primary" size="large" icon={<AppIcon name="download" size="md" />} onClick={() => download()}>
               下载文件
@@ -473,12 +491,13 @@ export default function PublicSharePage() {
             <Table<FileInfo>
               rowKey={(item) => item.path}
               loading={listLoading}
-              columns={columns}
+              columns={compact ? columns.filter((column) => column.key === 'name' || column.key === 'actions') : columns}
+              tableLayout={compact ? 'fixed' : undefined}
               dataSource={items}
               pagination={false}
-              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="当前目录为空" /> }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={listError ? '暂时无法显示目录内容' : '当前目录为空'} /> }}
               onRow={(item) => ({ onDoubleClick: () => openItem(item) })}
-              scroll={{ x: 680 }}
+              scroll={compact ? undefined : { x: 680 }}
             />
             <div className="public-footer">
               <Typography.Text type="secondary">共 {total} 项。目录打包下载暂未开放。</Typography.Text>

@@ -9,7 +9,7 @@
     <script>
       (function () {
         try {
-          var mode = localStorage.getItem('fb.themeMode') || 'system';
+          var mode = localStorage.getItem('fb.themeMode') || localStorage.getItem('fb.themeDefault') || 'system';
           var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var theme = dark ? 'dark' : 'light';
           document.documentElement.dataset.theme = theme;

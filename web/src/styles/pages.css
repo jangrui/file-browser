@@ -1840,3 +1840,13 @@
     display: none;
   }
 }
+
+.login-brand-text {
+  display: grid;
+  min-width: 0;
+}
+
+.login-brand-text small {
+  color: var(--fb-text-muted);
+  font-size: var(--fb-text-sm);
+}

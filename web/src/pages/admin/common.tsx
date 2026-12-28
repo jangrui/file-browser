@@ -5,26 +5,70 @@ import {
   Alert,
   Button,
   Form,
+  Grid,
   Input,
   InputNumber,
   Modal,
   Pagination,
   Select,
   Space,
+  Spin,
   Switch,
   Table,
   Tag,
   Tooltip,
 } from 'antd';
 import type { TableColumnsType } from 'antd';
+import type { ColumnType } from 'antd/es/table';
 import { api, expectList } from '../../api/client';
 import { EmptyBlock, PageHeading } from '../../components/Common';
 import { AppIcon } from '../../components/ui/AppIcon';
 import { formatError, useFeedback } from '../../hooks/useFeedback';
 import type { JsonRecord } from '../../types';
 import { formatDate, jsonText, keyOf, safeText } from '../../utils';
+import '../../styles/pages-admin.css';
 
 type JsonFormValues = Record<string, any>;
+
+export function useCompact(): boolean {
+  return Grid.useBreakpoint().md === false;
+}
+
+// 窄屏不做横向滚动：所有列并成一列，首要列在上，其余按“标签 值”排在下方，操作按钮放最后。
+export function stackColumns<T extends object>(
+  columns: TableColumnsType<T>,
+  compact: boolean,
+  primary = 0,
+): TableColumnsType<T> {
+  if (!compact) return columns;
+  const list = columns as ColumnType<T>[];
+  const isAction = (column: ColumnType<T>) => !column.title || column.title === '操作';
+  const content = (column: ColumnType<T>, row: T, index: number): ReactNode => {
+    const value = typeof column.dataIndex === 'string' ? (row as JsonRecord)[column.dataIndex] : undefined;
+    if (column.render) return column.render(value, row, index) as ReactNode;
+    return value === null || value === undefined || value === '' ? '—' : String(value);
+  };
+  return [{
+    key: '__stacked',
+    title: list[primary].title,
+    render: (_value: unknown, row: T, index: number) => (
+      <div className="admin-stack">
+        <div className="admin-stack-primary">{content(list[primary], row, index)}</div>
+        <dl className="admin-stack-meta">
+          {list.map((column, position) => position === primary || isAction(column) ? null : (
+            <div key={position}>
+              <dt>{column.title as ReactNode}</dt>
+              <dd>{content(column, row, index)}</dd>
+            </div>
+          ))}
+        </dl>
+        {list.map((column, position) => isAction(column)
+          ? <div className="admin-stack-actions" key={position}>{content(column, row, index)}</div>
+          : null)}
+      </div>
+    ),
+  }];
+}
 
 export interface AdminSectionIntroProps {
   eyebrow?: string;
@@ -33,8 +77,8 @@ export interface AdminSectionIntroProps {
   actions?: ReactNode;
 }
 
-export function AdminSectionIntro({ eyebrow, title, description, actions }: AdminSectionIntroProps) {
-  return <PageHeading level="section" eyebrow={eyebrow} title={title} description={description} actions={actions} />;
+export function AdminSectionIntro({ title, description, actions }: AdminSectionIntroProps) {
+  return <PageHeading level="section" title={title} description={description} actions={actions} />;
 }
 
 export type FieldKind = 'text' | 'password' | 'number' | 'switch' | 'select' | 'textarea' | 'json' | 'number-list' | 'text-list';
@@ -193,7 +237,6 @@ export function AdminResourcePanel({
   resource,
   title,
   description,
-  eyebrow = 'RESOURCE ADMIN',
   fields,
   columns,
   idKey = 'id',
@@ -219,6 +262,7 @@ export function AdminResourcePanel({
   const [editing, setEditing] = useState<JsonRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const compact = useCompact();
 
   useEffect(() => {
     let active = true;
@@ -417,7 +461,6 @@ export function AdminResourcePanel({
   return (
     <div>
       <AdminSectionIntro
-        eyebrow={eyebrow}
         title={title}
         description={description}
         actions={(
@@ -454,11 +497,11 @@ export function AdminResourcePanel({
       <Table<JsonRecord>
         rowKey={(row) => rowId(row, idKey)}
         loading={loading}
-        columns={tableColumns}
+        columns={stackColumns(tableColumns, compact, 1)}
         dataSource={rows}
-        locale={{ emptyText: <EmptyBlock description={`暂无${title}记录`} /> }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : query ? '没有匹配的记录' : `暂无${title}记录`} /> }}
         pagination={false}
-        scroll={{ x: Math.max(720, tableColumns.length * 150) }}
+        scroll={compact ? undefined : { x: Math.max(720, tableColumns.length * 150) }}
       />
       <Pagination
         className="admin-pagination"
@@ -466,7 +509,6 @@ export function AdminResourcePanel({
         pageSize={pageSize}
         total={total}
         showSizeChanger
-        showTotal={(count) => `共 ${count} 项`}
         onChange={(nextPage, nextSize) => {
           setPage(nextSize !== pageSize ? 1 : nextPage);
           setPageSize(nextSize);
@@ -474,6 +516,7 @@ export function AdminResourcePanel({
       />
 
       <Modal
+        rootClassName="admin-modal"
         open={editorOpen}
         title={editing ? `编辑${title}` : `新建${title}`}
         okText={editing ? '保存' : '创建'}
@@ -511,7 +554,6 @@ export function JsonResourcePanel({
   resource,
   title,
   description,
-  eyebrow,
   idKey = 'id',
   canCreate = true,
   canEdit = true,
@@ -543,6 +585,7 @@ export function JsonResourcePanel({
   const [draft, setDraft] = useState('{}');
   const [draftError, setDraftError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const compact = useCompact();
 
   useEffect(() => {
     let active = true;
@@ -678,7 +721,6 @@ export function JsonResourcePanel({
   return (
     <div>
       <AdminSectionIntro
-        eyebrow={eyebrow}
         title={title}
         description={description}
         actions={(
@@ -713,11 +755,11 @@ export function JsonResourcePanel({
       <Table<JsonRecord>
         rowKey={(row) => rowId(row, idKey)}
         loading={loading}
-        columns={columns}
+        columns={stackColumns(columns, compact, 1)}
         dataSource={rows}
-        locale={{ emptyText: <EmptyBlock description={`暂无${title}记录`} /> }}
+        locale={{ emptyText: <EmptyBlock description={error ? '加载失败，请重试' : query ? '没有匹配的记录' : `暂无${title}记录`} /> }}
         pagination={false}
-        scroll={{ x: 920 }}
+        scroll={compact ? undefined : { x: 920 }}
       />
       <Pagination
         className="admin-pagination"
@@ -732,6 +774,7 @@ export function JsonResourcePanel({
       />
 
       <Modal
+        rootClassName="admin-modal"
         open={editorOpen}
         title={editing ? `编辑${title} JSON` : `新建${title} JSON`}
         okText={editing ? '保存' : '创建'}
@@ -767,7 +810,6 @@ export function ReadOnlyResourcePanel({
   resource,
   title,
   description,
-  eyebrow,
   canDelete = false,
   canEdit = false,
 }: {
@@ -783,7 +825,6 @@ export function ReadOnlyResourcePanel({
       resource={resource}
       title={title}
       description={description}
-      eyebrow={eyebrow}
       fields={[
         { key: 'name', label: '名称' },
         { key: 'status', label: '状态' },
@@ -800,7 +841,6 @@ export function SingletonJsonPanel({
   endpoint,
   title,
   description,
-  eyebrow,
   method = 'PUT',
 }: {
   endpoint: string;
@@ -862,19 +902,28 @@ export function SingletonJsonPanel({
   return (
     <div>
       <AdminSectionIntro
-        eyebrow={eyebrow}
         title={title}
         description={description}
         actions={<Button icon={<AppIcon name="refresh" size="sm" />} onClick={() => setRefreshTick((value) => value + 1)}>重新读取</Button>}
       />
-      {error ? <Alert className="section-alert" type="error" showIcon message={error} /> : null}
-      <Input.TextArea
-        className="admin-json-editor mono"
-        value={raw}
-        onChange={(event) => setRaw(event.target.value)}
-        rows={18}
-        disabled={loading}
-      />
+      {error ? (
+        <Alert
+          className="section-alert"
+          type="error"
+          showIcon
+          message={error}
+          action={<Button size="small" onClick={() => setRefreshTick((value) => value + 1)}>重新读取</Button>}
+        />
+      ) : null}
+      <Spin spinning={loading} tip="读取中">
+        <Input.TextArea
+          className="admin-json-editor mono"
+          value={raw}
+          onChange={(event) => setRaw(event.target.value)}
+          rows={18}
+          disabled={loading}
+        />
+      </Spin>
       <div className="admin-form-footer">
         <Button type="primary" loading={saving} onClick={() => void save()}>保存配置</Button>
       </div>

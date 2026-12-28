@@ -111,10 +111,26 @@ function readThemeTokens(root: HTMLElement) {
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const resolvedTheme = useResolvedTheme();
+  const branding = useSession((state) => state.info?.branding);
   const reducedMotion = usePreferences((state) => state.reducedMotion);
   const brandingColor = useSession((state) => state.info?.branding?.primary_color);
   const isDark = resolvedTheme === 'dark';
   const [themeTokens, setThemeTokens] = useState(() => readThemeTokens(document.documentElement));
+
+  useEffect(() => {
+    if (branding?.name) document.title = branding.name;
+    let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!branding?.favicon_url) {
+      icon?.remove();
+      return;
+    }
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.append(icon);
+    }
+    icon.href = branding.favicon_url;
+  }, [branding?.name, branding?.favicon_url]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
