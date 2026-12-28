@@ -851,6 +851,8 @@ export function SingletonJsonPanel({
 }) {
   const feedback = useFeedback();
   const [raw, setRaw] = useState('{}');
+  // 读到过真实配置才允许保存，否则占位的 {} 会覆盖后端配置。
+  const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -863,6 +865,7 @@ export function SingletonJsonPanel({
       .then((value) => {
         if (active) {
           setRaw(jsonText(value));
+          setLoaded(true);
           setError(null);
         }
       })
@@ -921,11 +924,11 @@ export function SingletonJsonPanel({
           value={raw}
           onChange={(event) => setRaw(event.target.value)}
           rows={18}
-          disabled={loading}
+          disabled={loading || !loaded}
         />
       </Spin>
       <div className="admin-form-footer">
-        <Button type="primary" loading={saving} onClick={() => void save()}>保存配置</Button>
+        <Button type="primary" loading={saving} disabled={loading || !loaded} onClick={() => void save()}>保存配置</Button>
       </div>
     </div>
   );

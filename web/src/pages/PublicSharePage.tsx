@@ -85,6 +85,7 @@ export default function PublicSharePage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [listTick, setListTick] = useState(0);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [otpSending, setOtpSending] = useState(false);
@@ -144,7 +145,7 @@ export default function PublicSharePage() {
     return () => {
       active = false;
     };
-  }, [authenticated, page, pageSize, path, sharedFile, token]);
+  }, [authenticated, listTick, page, pageSize, path, sharedFile, token]);
 
   async function sendOtp() {
     let values: AccessForm;
@@ -485,7 +486,7 @@ export default function PublicSharePage() {
                 showIcon
                 message="目录读取失败"
                 description={listError}
-                action={<Button size="small" onClick={() => setPage(1)}>重试</Button>}
+                action={<Button size="small" onClick={() => setListTick((value) => value + 1)}>重试</Button>}
               />
             ) : null}
             <Table<FileInfo>
