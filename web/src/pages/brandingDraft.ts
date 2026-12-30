@@ -93,6 +93,84 @@ export interface BrandingBatchResult {
   error: string | null;
 }
 
+export interface BrandingDraftFlags {
+  hasLocalEdits: boolean;
+  refreshOnlyError: boolean;
+  partialError: boolean;
+}
+
+export interface BrandingBatchStateUpdate extends BrandingDraftFlags {
+  error: string | null;
+  syncDraft: boolean;
+  notifySuccess: boolean;
+}
+
+// 统一归并批量保存/恢复后的页面标志位与提示，便于单测直接覆盖并发分支。
+export function resolveBrandingBatchState(
+  action: 'save' | 'reset',
+  result: BrandingBatchResult,
+  prevHasLocalEdits: boolean,
+  readyAfter: boolean,
+  afterInfoError: string | null,
+): BrandingBatchStateUpdate {
+  if (result.blocked) {
+    return {
+      hasLocalEdits: prevHasLocalEdits,
+      refreshOnlyError: false,
+      partialError: false,
+      error: result.error,
+      syncDraft: false,
+      notifySuccess: false,
+    };
+  }
+  if (result.ok) {
+    if (!readyAfter) {
+      return {
+        hasLocalEdits: false,
+        refreshOnlyError: true,
+        partialError: false,
+        error: formatRefreshFailure(action, result.succeeded, afterInfoError || '配置状态尚未就绪'),
+        syncDraft: false,
+        notifySuccess: false,
+      };
+    }
+    return {
+      hasLocalEdits: false,
+      refreshOnlyError: false,
+      partialError: false,
+      error: null,
+      syncDraft: true,
+      notifySuccess: true,
+    };
+  }
+  const partialError = result.failed !== null;
+  const refreshOnlyError = (result.refreshFailed || !readyAfter) && !partialError;
+  const hasLocalEdits = action === 'save' || !partialError ? partialError : prevHasLocalEdits;
+  const syncDraft = action === 'reset' && partialError && !result.refreshFailed && readyAfter && !prevHasLocalEdits;
+  return {
+    hasLocalEdits,
+    refreshOnlyError,
+    partialError,
+    error: result.error,
+    syncDraft,
+    notifySuccess: false,
+  };
+}
+
+export function resolveBrandingRetryState(
+  flags: BrandingDraftFlags,
+  readyAfter: boolean,
+): { nextFlags: BrandingDraftFlags; syncDraft: boolean; clearError: boolean } {
+  if (readyAfter && !flags.partialError && (!flags.hasLocalEdits || flags.refreshOnlyError)) {
+    return {
+      nextFlags: { hasLocalEdits: false, refreshOnlyError: false, partialError: false },
+      syncDraft: true,
+      clearError: true,
+    };
+  }
+  return { nextFlags: flags, syncDraft: false, clearError: false };
+}
+
 export async function applyBrandingBatch({
   action,
   targetFields,

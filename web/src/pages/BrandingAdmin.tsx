@@ -11,6 +11,8 @@ import {
   applyBrandingBatch,
   canWriteBranding,
   getChangedFields,
+  resolveBrandingBatchState,
+  resolveBrandingRetryState,
   toDraft,
   type Draft,
   type Field,
@@ -41,6 +43,7 @@ function useBrandingDraft(fields: Field[]) {
   const [error, setError] = useState<string | null>(null);
   const hasLocalEditsRef = useRef(false);
   const refreshOnlyErrorRef = useRef(false);
+  const partialErrorRef = useRef(false);
 
   useEffect(() => {
     if (infoStatus === 'idle') {
@@ -51,6 +54,10 @@ function useBrandingDraft(fields: Field[]) {
   useEffect(() => {
     if (ready && !hasLocalEditsRef.current) {
       setDraft(toDraft(branding));
+      if (refreshOnlyErrorRef.current && !partialErrorRef.current) {
+        refreshOnlyErrorRef.current = false;
+        setError(null);
+      }
     }
   }, [branding, ready]);
 
@@ -65,13 +72,20 @@ function useBrandingDraft(fields: Field[]) {
   async function retry() {
     try {
       await refreshInfo();
-      const latestBranding = useSession.getState().info?.branding;
-      if (!hasLocalEditsRef.current || refreshOnlyErrorRef.current) {
-        hasLocalEditsRef.current = false;
-        refreshOnlyErrorRef.current = false;
-        setDraft(toDraft(latestBranding));
-        setError(null);
-      }
+      const latest = useSession.getState();
+      const outcome = resolveBrandingRetryState(
+        {
+          hasLocalEdits: hasLocalEditsRef.current,
+          refreshOnlyError: refreshOnlyErrorRef.current,
+          partialError: partialErrorRef.current,
+        },
+        canWriteBranding(latest.infoStatus, latest.info),
+      );
+      hasLocalEditsRef.current = outcome.nextFlags.hasLocalEdits;
+      refreshOnlyErrorRef.current = outcome.nextFlags.refreshOnlyError;
+      partialErrorRef.current = outcome.nextFlags.partialError;
+      if (outcome.syncDraft) setDraft(toDraft(latest.info?.branding));
+      if (outcome.clearError) setError(null);
     } catch {
       // 失败原因已写入 session.infoError，由错误提示栏展示。
     }
@@ -81,6 +95,7 @@ function useBrandingDraft(fields: Field[]) {
     const latest = useSession.getState();
     setSaving(true);
     setError(null);
+    partialErrorRef.current = false;
     refreshOnlyErrorRef.current = false;
     try {
       const result = await applyBrandingBatch({
@@ -93,23 +108,20 @@ function useBrandingDraft(fields: Field[]) {
         refresh: refreshInfo,
         formatErr: formatError,
       });
-      if (result.blocked) {
-        setError(result.error);
-        return;
-      }
-      if (result.ok) {
-        hasLocalEditsRef.current = false;
-        setDraft(toDraft(useSession.getState().info?.branding));
-        feedback.success(done);
-        return;
-      }
-      if (action === 'save') {
-        hasLocalEditsRef.current = result.failed !== null;
-      } else if (result.failed !== null && !result.refreshFailed && !hasLocalEditsRef.current) {
-        setDraft(toDraft(useSession.getState().info?.branding));
-      }
-      refreshOnlyErrorRef.current = result.refreshFailed && result.failed === null;
-      setError(result.error);
+      const after = useSession.getState();
+      const outcome = resolveBrandingBatchState(
+        action,
+        result,
+        hasLocalEditsRef.current,
+        canWriteBranding(after.infoStatus, after.info),
+        after.infoError,
+      );
+      hasLocalEditsRef.current = outcome.hasLocalEdits;
+      refreshOnlyErrorRef.current = outcome.refreshOnlyError;
+      partialErrorRef.current = outcome.partialError;
+      if (outcome.syncDraft) setDraft(toDraft(after.info?.branding));
+      if (outcome.error !== null) setError(outcome.error);
+      if (outcome.notifySuccess) feedback.success(done);
     } finally {
       setSaving(false);
     }
@@ -132,6 +144,7 @@ function useBrandingDraft(fields: Field[]) {
     },
     revert: () => {
       hasLocalEditsRef.current = false;
+      partialErrorRef.current = false;
       refreshOnlyErrorRef.current = false;
       setDraft(saved);
       setError(null);
@@ -150,7 +163,7 @@ function StatusAlerts({ state }: { state: ReturnType<typeof useBrandingDraft> })
           showIcon
           message="配置读取失败"
           description={state.infoError || '无法读取当前配置，已禁用保存和恢复默认。'}
-          action={<Button size="small" loading={state.infoLoading} onClick={() => void state.retry()}>重试</Button>}
+          action={<Button size="small" loading={state.infoLoading} disabled={state.saving} onClick={() => void state.retry()}>重试</Button>}
         />
       ) : null}
       {state.error ? <Alert type="error" showIcon message={state.error} /> : null}

@@ -21,14 +21,16 @@ interface SessionState {
   setAnonymous: () => void;
 }
 
-// 系统信息请求序号，避免过期的并发响应覆盖较新的状态。
+// 分别跟踪系统信息、登录态与登录方式列表序号，避免过期的异步响应在提交时覆盖较新的状态。
 let infoSeq = 0;
+let sessionSeq = 0;
+let providersSeq = 0;
 
 function isSystemInfo(value: unknown): value is SystemInfo {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export const useSession = create<SessionState>((set, get) => ({
+export const useSession = create<SessionState>((set) => ({
   status: 'loading',
   me: null,
   info: null,
@@ -38,12 +40,15 @@ export const useSession = create<SessionState>((set, get) => ({
   error: null,
   bootstrap: async () => {
     const seq = ++infoSeq;
+    const authSeq = ++sessionSeq;
+    const pSeq = ++providersSeq;
     set({ status: 'loading', error: null, infoStatus: 'loading', infoError: null });
     let info: SystemInfo | null = null;
     let infoStatus: InfoStatus = 'error';
     let infoError: string | null = null;
-    let providers: AuthProvider[] = get().providers;
-    let sessionError: string | null = null;
+    let infoProviders: AuthProvider[] | null = null;
+    let fetchedProviders: AuthProvider[] | null = null;
+    let providerError: string | null = null;
     try {
       const loadedInfo = await api.systemInfo();
       if (!isSystemInfo(loadedInfo)) {
@@ -52,41 +57,94 @@ export const useSession = create<SessionState>((set, get) => ({
       if (seq === infoSeq) {
         info = loadedInfo;
         infoStatus = 'ready';
-        usePreferences.getState().applyDefaultTheme(loadedInfo.branding?.default_theme);
         if (Array.isArray(loadedInfo.auth?.providers) && loadedInfo.auth.providers.length) {
-          providers = loadedInfo.auth.providers;
+          infoProviders = loadedInfo.auth.providers;
         }
       }
     } catch (error) {
       if (seq === infoSeq) {
         infoError = safeErrorMessage(error instanceof Error ? error.message : String(error));
-        sessionError = infoError;
       }
     }
     try {
       const providerList = await api.providers();
-      providers = providerList.items || providers;
+      if (!providerList || typeof providerList !== 'object' || Array.isArray(providerList) || !Array.isArray(providerList.items)) {
+        throw new Error('登录方式列表格式异常');
+      }
+      if (pSeq === providersSeq) {
+        fetchedProviders = providerList.items;
+      }
     } catch (error) {
-      if (sessionError === null) sessionError = safeErrorMessage(error instanceof Error ? error.message : String(error));
+      if (pSeq === providersSeq) {
+        providerError = safeErrorMessage(error instanceof Error ? error.message : String(error));
+      }
     }
-    const latestInfo = seq === infoSeq
-      ? { info, infoStatus, infoError }
-      : { info: get().info, infoStatus: get().infoStatus, infoError: get().infoError };
+    const commit = (
+      nextStatus: Status,
+      me: MeResult | null,
+      fallbackError: string | null = null,
+    ) => {
+      let themeToApply: { shouldApply: boolean; mode?: string } = { shouldApply: false };
+      // 在真正提交状态时重新核对序号，避免等待 /auth/me 期间的状态变更被旧结果覆盖。
+      set((state) => {
+        const next: Partial<SessionState> = {};
+        if (seq === infoSeq) {
+          next.info = info;
+          next.infoStatus = infoStatus;
+          next.infoError = infoError;
+          if (infoStatus === 'ready' && info) {
+            themeToApply = { shouldApply: true, mode: info.branding?.default_theme };
+          }
+        }
+        if (pSeq === providersSeq) {
+          if (fetchedProviders !== null) {
+            next.providers = fetchedProviders;
+          } else if (seq === infoSeq && infoProviders !== null) {
+            next.providers = infoProviders;
+          }
+        }
+        if (authSeq === sessionSeq) {
+          const sessionError = (seq === infoSeq ? infoError : null) || providerError;
+          next.status = nextStatus;
+          next.me = me;
+          next.error = sessionError || fallbackError;
+        }
+        return Object.keys(next).length ? next : state;
+      });
+      if (themeToApply.shouldApply && seq === infoSeq) {
+        usePreferences.getState().applyDefaultTheme(themeToApply.mode);
+      }
+    };
     try {
       const me = await api.me();
-      set({ status: 'authenticated', me, ...latestInfo, providers, error: sessionError });
+      commit('authenticated', me);
     } catch (error) {
       const unauthorized = error && typeof error === 'object' && 'status' in error && (error as { status?: number }).status === 401;
       if (unauthorized) {
-        set({ status: 'anonymous', me: null, ...latestInfo, providers, error: sessionError });
+        commit('anonymous', null);
       } else {
-        set({ status: 'error', me: null, ...latestInfo, providers, error: sessionError || '无法确认登录状态' });
+        commit('error', null, '无法确认登录状态');
       }
     }
   },
   refresh: async () => {
-    const me = await api.me();
-    set({ me, status: 'authenticated', error: null });
+    const authSeq = ++sessionSeq;
+    try {
+      const me = await api.me();
+      if (authSeq !== sessionSeq) return;
+      set({ me, status: 'authenticated', error: null });
+    } catch (error) {
+      if (authSeq === sessionSeq) {
+        const unauthorized = error && typeof error === 'object' && 'status' in error && (error as { status?: number }).status === 401;
+        set((state) => {
+          if (state.status !== 'loading') return state;
+          return unauthorized
+            ? { status: 'anonymous', me: null, error: null }
+            : { status: 'error', me: null, error: '无法确认登录状态' };
+        });
+      }
+      throw error;
+    }
   },
   refreshInfo: async () => {
     const seq = ++infoSeq;
@@ -97,8 +155,10 @@ export const useSession = create<SessionState>((set, get) => ({
         throw new Error('系统信息格式异常');
       }
       if (seq !== infoSeq) return;
-      usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
       set({ info, infoStatus: 'ready', infoError: null });
+      if (seq === infoSeq) {
+        usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
+      }
     } catch (error) {
       if (seq === infoSeq) {
         const infoError = safeErrorMessage(error instanceof Error ? error.message : String(error));
@@ -107,8 +167,14 @@ export const useSession = create<SessionState>((set, get) => ({
       throw error;
     }
   },
-  setAuthenticated: (me) => set({ status: 'authenticated', me, error: null }),
-  setAnonymous: () => set({ status: 'anonymous', me: null, error: null }),
+  setAuthenticated: (me) => {
+    sessionSeq += 1;
+    set({ status: 'authenticated', me, error: null });
+  },
+  setAnonymous: () => {
+    sessionSeq += 1;
+    set({ status: 'anonymous', me: null, error: null });
+  },
 }));
 
 export function isAdmin(): boolean {
