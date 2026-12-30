@@ -81,6 +81,8 @@ const {
   applyBrandingBatch,
   canWriteBranding,
   getChangedFields,
+  resolveBrandingBatchState,
+  resolveBrandingRetryState,
   toDraft,
 } = brandingDraftModule;
 
@@ -902,5 +904,167 @@ describe('system/info 读取状态与品牌外观写入门禁', () => {
 
     assert.equal(useSession.getState().status, 'anonymous');
     assert.deepEqual(useSession.getState().providers, oidcReal);
+  });
+
+  it('providers 返回非对象 200（null 或 HTML 字符串）时按格式异常处理，不抛原生 TypeError', async () => {
+    const cases = [
+      () => new Response('null', { status: 200, headers: { 'content-type': 'application/json' } }),
+      () => new Response('<html>bad gateway</html>', { status: 200, headers: { 'content-type': 'text/html' } }),
+    ];
+    for (const respondProviders of cases) {
+      const oidcFallback = [{ id: 'oidc', name: '统一认证', type: 'oidc', login_url: '/api/v1/auth/oidc/sso/login' }];
+      useSession.setState({
+        status: 'loading',
+        me: null,
+        info: null,
+        infoStatus: 'idle',
+        infoError: null,
+        providers: [{ id: 'local', name: '账号密码', type: 'local', login_url: '/api/v1/auth/login' }],
+        error: null,
+      });
+      globalThis.fetch = async (input) => {
+        const url = new URL(String(input), 'http://127.0.0.1');
+        if (url.pathname === '/api/v1/system/info') return jsonResponse({ ...sampleInfo, auth: { providers: oidcFallback } });
+        if (url.pathname === '/api/v1/auth/providers') return respondProviders();
+        return jsonResponse({ error: { code: 'err', message: 'me down' } }, 500);
+      };
+
+      await useSession.getState().bootstrap();
+
+      const state = useSession.getState();
+      assert.equal(state.status, 'error');
+      assert.equal(state.error, '登录方式列表格式异常');
+      assert.deepEqual(state.providers, oidcFallback);
+    }
+  });
+
+  it('订阅者在 commit 或 refreshInfo 同步触发新请求时，旧响应不写入 default_theme', async () => {
+    let resolveNewRefresh;
+    let triggered = false;
+    let infoCalls = 0;
+    const unsubscribe = useSession.subscribe((state) => {
+      if (!triggered && state.infoStatus === 'ready') {
+        triggered = true;
+        resolveNewRefresh = useSession.getState().refreshInfo();
+      }
+    });
+    try {
+      globalThis.fetch = async (input) => {
+        const url = new URL(String(input), 'http://127.0.0.1');
+        if (url.pathname === '/api/v1/system/info') {
+          infoCalls += 1;
+          if (infoCalls === 1) {
+            return jsonResponse({
+              ...sampleInfo,
+              branding: { ...sampleInfo.branding, default_theme: 'dark' },
+            });
+          }
+          return jsonResponse({ error: { code: 'unavailable', message: '刷新失败' } }, 503);
+        }
+        if (url.pathname === '/api/v1/auth/providers') return jsonResponse({ items: [], total: 0 });
+        return jsonResponse(sampleMe);
+      };
+
+      await useSession.getState().bootstrap();
+      assert.ok(resolveNewRefresh, '订阅者应同步发起新的 refreshInfo');
+      await assert.rejects(() => resolveNewRefresh);
+
+      assert.equal(useSession.getState().infoStatus, 'error');
+      assert.equal(usePreferences.getState().themeMode, 'system');
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('useBrandingDraft 状态归并：覆盖保存抢占、恢复默认刷新失败与部分失败重试保留明细', () => {
+    // 场景 A：保存写入成功但 refreshInfo 被并发抢占为 error/loading（result.ok && !readyAfter）
+    const savePreempted = resolveBrandingBatchState(
+      'save',
+      {
+        ok: true,
+        blocked: false,
+        succeeded: ['name'],
+        failed: null,
+        pending: [],
+        refreshFailed: false,
+        error: null,
+      },
+      true,
+      false,
+      '刷新失败',
+    );
+    assert.equal(savePreempted.hasLocalEdits, false);
+    assert.equal(savePreempted.refreshOnlyError, true);
+    assert.equal(savePreempted.partialError, false);
+    assert.equal(savePreempted.syncDraft, false);
+    assert.equal(savePreempted.notifySuccess, false);
+    assert.match(savePreempted.error, /已提交保存（平台名称）/);
+
+    // 场景 B：有本地编辑时恢复默认全部成功但刷新失败，清零 hasLocalEdits 避免外部恢复后死提示
+    const resetRefreshFailed = resolveBrandingBatchState(
+      'reset',
+      {
+        ok: false,
+        blocked: false,
+        succeeded: ['name'],
+        failed: null,
+        pending: [],
+        refreshFailed: true,
+        error: '已提交恢复默认（平台名称），但重新读取配置失败：503。请点击「重试」确认当前配置。',
+      },
+      true,
+      false,
+      '503',
+    );
+    assert.equal(resetRefreshFailed.hasLocalEdits, false);
+    assert.equal(resetRefreshFailed.refreshOnlyError, true);
+    assert.equal(resetRefreshFailed.partialError, false);
+
+    // 外部恢复 ready 后 retry 状态机应允许同步并清错
+    const retryAfterRefreshOnly = resolveBrandingRetryState(resetRefreshFailed, true);
+    assert.equal(retryAfterRefreshOnly.syncDraft, true);
+    assert.equal(retryAfterRefreshOnly.clearError, true);
+
+    // 场景 C：部分恢复默认失败且刷新失败，重试成功后保留失败明细
+    const resetPartialAndRefreshFailed = resolveBrandingBatchState(
+      'reset',
+      {
+        ok: false,
+        blocked: false,
+        succeeded: ['name'],
+        failed: 'subtitle',
+        pending: ['footer'],
+        refreshFailed: true,
+        error: '恢复默认「副标题」失败：500。',
+      },
+      false,
+      false,
+      '503',
+    );
+    assert.equal(resetPartialAndRefreshFailed.partialError, true);
+    assert.equal(resetPartialAndRefreshFailed.refreshOnlyError, false);
+    const retryAfterPartial = resolveBrandingRetryState(resetPartialAndRefreshFailed, true);
+    assert.equal(retryAfterPartial.syncDraft, false);
+    assert.equal(retryAfterPartial.clearError, false);
+
+    // 场景 D：部分保存失败时保留本地编辑与明细
+    const savePartialFailed = resolveBrandingBatchState(
+      'save',
+      {
+        ok: false,
+        blocked: false,
+        succeeded: ['name'],
+        failed: 'subtitle',
+        pending: ['footer'],
+        refreshFailed: false,
+        error: '保存「副标题」失败：500。',
+      },
+      true,
+      true,
+      null,
+    );
+    assert.equal(savePartialFailed.hasLocalEdits, true);
+    assert.equal(savePartialFailed.partialError, true);
+    assert.equal(savePartialFailed.notifySuccess, false);
   });
 });

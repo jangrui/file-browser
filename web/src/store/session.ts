@@ -68,11 +68,16 @@ export const useSession = create<SessionState>((set) => ({
     }
     try {
       const providerList = await api.providers();
-      if (pSeq === providersSeq && Array.isArray(providerList.items)) {
+      if (!providerList || typeof providerList !== 'object' || Array.isArray(providerList) || !Array.isArray(providerList.items)) {
+        throw new Error('登录方式列表格式异常');
+      }
+      if (pSeq === providersSeq) {
         fetchedProviders = providerList.items;
       }
     } catch (error) {
-      providerError = safeErrorMessage(error instanceof Error ? error.message : String(error));
+      if (pSeq === providersSeq) {
+        providerError = safeErrorMessage(error instanceof Error ? error.message : String(error));
+      }
     }
     const commit = (
       nextStatus: Status,
@@ -106,7 +111,7 @@ export const useSession = create<SessionState>((set) => ({
         }
         return Object.keys(next).length ? next : state;
       });
-      if (themeToApply.shouldApply) {
+      if (themeToApply.shouldApply && seq === infoSeq) {
         usePreferences.getState().applyDefaultTheme(themeToApply.mode);
       }
     };
@@ -150,8 +155,10 @@ export const useSession = create<SessionState>((set) => ({
         throw new Error('系统信息格式异常');
       }
       if (seq !== infoSeq) return;
-      usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
       set({ info, infoStatus: 'ready', infoError: null });
+      if (seq === infoSeq) {
+        usePreferences.getState().applyDefaultTheme(info.branding?.default_theme);
+      }
     } catch (error) {
       if (seq === infoSeq) {
         const infoError = safeErrorMessage(error instanceof Error ? error.message : String(error));
