@@ -10,6 +10,7 @@ import {
   BRAND_FIELDS,
   applyBrandingBatch,
   canWriteBranding,
+  formatRefreshFailure,
   getChangedFields,
   toDraft,
   type Draft,
@@ -41,6 +42,7 @@ function useBrandingDraft(fields: Field[]) {
   const [error, setError] = useState<string | null>(null);
   const hasLocalEditsRef = useRef(false);
   const refreshOnlyErrorRef = useRef(false);
+  const partialErrorRef = useRef(false);
 
   useEffect(() => {
     if (infoStatus === 'idle') {
@@ -51,6 +53,10 @@ function useBrandingDraft(fields: Field[]) {
   useEffect(() => {
     if (ready && !hasLocalEditsRef.current) {
       setDraft(toDraft(branding));
+      if (refreshOnlyErrorRef.current && !partialErrorRef.current) {
+        refreshOnlyErrorRef.current = false;
+        setError(null);
+      }
     }
   }, [branding, ready]);
 
@@ -68,7 +74,7 @@ function useBrandingDraft(fields: Field[]) {
       const latest = useSession.getState();
       if (!canWriteBranding(latest.infoStatus, latest.info)) return;
       const latestBranding = latest.info?.branding;
-      if (!hasLocalEditsRef.current || refreshOnlyErrorRef.current) {
+      if (!partialErrorRef.current && (!hasLocalEditsRef.current || refreshOnlyErrorRef.current)) {
         hasLocalEditsRef.current = false;
         refreshOnlyErrorRef.current = false;
         setDraft(toDraft(latestBranding));
@@ -83,6 +89,7 @@ function useBrandingDraft(fields: Field[]) {
     const latest = useSession.getState();
     setSaving(true);
     setError(null);
+    partialErrorRef.current = false;
     refreshOnlyErrorRef.current = false;
     try {
       const result = await applyBrandingBatch({
@@ -99,18 +106,26 @@ function useBrandingDraft(fields: Field[]) {
         setError(result.error);
         return;
       }
+      const after = useSession.getState();
+      const readyAfter = canWriteBranding(after.infoStatus, after.info);
       if (result.ok) {
+        if (!readyAfter) {
+          refreshOnlyErrorRef.current = true;
+          setError(formatRefreshFailure(action, result.succeeded, after.infoError || '配置状态尚未就绪'));
+          return;
+        }
         hasLocalEditsRef.current = false;
-        setDraft(toDraft(useSession.getState().info?.branding));
+        setDraft(toDraft(after.info?.branding));
         feedback.success(done);
         return;
       }
       if (action === 'save') {
         hasLocalEditsRef.current = result.failed !== null;
-      } else if (result.failed !== null && !result.refreshFailed && !hasLocalEditsRef.current) {
-        setDraft(toDraft(useSession.getState().info?.branding));
+      } else if (result.failed !== null && !result.refreshFailed && readyAfter && !hasLocalEditsRef.current) {
+        setDraft(toDraft(after.info?.branding));
       }
-      refreshOnlyErrorRef.current = result.refreshFailed && result.failed === null;
+      partialErrorRef.current = result.failed !== null;
+      refreshOnlyErrorRef.current = (result.refreshFailed || !readyAfter) && result.failed === null;
       setError(result.error);
     } finally {
       setSaving(false);
@@ -134,6 +149,7 @@ function useBrandingDraft(fields: Field[]) {
     },
     revert: () => {
       hasLocalEditsRef.current = false;
+      partialErrorRef.current = false;
       refreshOnlyErrorRef.current = false;
       setDraft(saved);
       setError(null);

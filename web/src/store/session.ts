@@ -21,15 +21,16 @@ interface SessionState {
   setAnonymous: () => void;
 }
 
-// 分别跟踪系统信息与登录引导序号，避免过期的异步响应在提交时覆盖较新的状态。
+// 分别跟踪系统信息、登录态与登录方式列表序号，避免过期的异步响应在提交时覆盖较新的状态。
 let infoSeq = 0;
 let sessionSeq = 0;
+let providersSeq = 0;
 
 function isSystemInfo(value: unknown): value is SystemInfo {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-export const useSession = create<SessionState>((set, get) => ({
+export const useSession = create<SessionState>((set) => ({
   status: 'loading',
   me: null,
   info: null,
@@ -40,11 +41,13 @@ export const useSession = create<SessionState>((set, get) => ({
   bootstrap: async () => {
     const seq = ++infoSeq;
     const authSeq = ++sessionSeq;
+    const pSeq = ++providersSeq;
     set({ status: 'loading', error: null, infoStatus: 'loading', infoError: null });
     let info: SystemInfo | null = null;
     let infoStatus: InfoStatus = 'error';
     let infoError: string | null = null;
-    let providers: AuthProvider[] = get().providers;
+    let infoProviders: AuthProvider[] | null = null;
+    let fetchedProviders: AuthProvider[] | null = null;
     let providerError: string | null = null;
     try {
       const loadedInfo = await api.systemInfo();
@@ -54,9 +57,8 @@ export const useSession = create<SessionState>((set, get) => ({
       if (seq === infoSeq) {
         info = loadedInfo;
         infoStatus = 'ready';
-        usePreferences.getState().applyDefaultTheme(loadedInfo.branding?.default_theme);
         if (Array.isArray(loadedInfo.auth?.providers) && loadedInfo.auth.providers.length) {
-          providers = loadedInfo.auth.providers;
+          infoProviders = loadedInfo.auth.providers;
         }
       }
     } catch (error) {
@@ -66,8 +68,8 @@ export const useSession = create<SessionState>((set, get) => ({
     }
     try {
       const providerList = await api.providers();
-      if (authSeq === sessionSeq) {
-        providers = providerList.items || providers;
+      if (pSeq === providersSeq && Array.isArray(providerList.items)) {
+        fetchedProviders = providerList.items;
       }
     } catch (error) {
       providerError = safeErrorMessage(error instanceof Error ? error.message : String(error));
@@ -77,6 +79,7 @@ export const useSession = create<SessionState>((set, get) => ({
       me: MeResult | null,
       fallbackError: string | null = null,
     ) => {
+      let themeToApply: { shouldApply: boolean; mode?: string } = { shouldApply: false };
       // 在真正提交状态时重新核对序号，避免等待 /auth/me 期间的状态变更被旧结果覆盖。
       set((state) => {
         const next: Partial<SessionState> = {};
@@ -84,16 +87,28 @@ export const useSession = create<SessionState>((set, get) => ({
           next.info = info;
           next.infoStatus = infoStatus;
           next.infoError = infoError;
+          if (infoStatus === 'ready' && info) {
+            themeToApply = { shouldApply: true, mode: info.branding?.default_theme };
+          }
+        }
+        if (pSeq === providersSeq) {
+          if (fetchedProviders !== null) {
+            next.providers = fetchedProviders;
+          } else if (seq === infoSeq && infoProviders !== null) {
+            next.providers = infoProviders;
+          }
         }
         if (authSeq === sessionSeq) {
           const sessionError = (seq === infoSeq ? infoError : null) || providerError;
           next.status = nextStatus;
           next.me = me;
-          next.providers = providers;
           next.error = sessionError || fallbackError;
         }
         return Object.keys(next).length ? next : state;
       });
+      if (themeToApply.shouldApply) {
+        usePreferences.getState().applyDefaultTheme(themeToApply.mode);
+      }
     };
     try {
       const me = await api.me();
@@ -109,9 +124,22 @@ export const useSession = create<SessionState>((set, get) => ({
   },
   refresh: async () => {
     const authSeq = ++sessionSeq;
-    const me = await api.me();
-    if (authSeq !== sessionSeq) return;
-    set({ me, status: 'authenticated', error: null });
+    try {
+      const me = await api.me();
+      if (authSeq !== sessionSeq) return;
+      set({ me, status: 'authenticated', error: null });
+    } catch (error) {
+      if (authSeq === sessionSeq) {
+        const unauthorized = error && typeof error === 'object' && 'status' in error && (error as { status?: number }).status === 401;
+        set((state) => {
+          if (state.status !== 'loading') return state;
+          return unauthorized
+            ? { status: 'anonymous', me: null, error: null }
+            : { status: 'error', me: null, error: '无法确认登录状态' };
+        });
+      }
+      throw error;
+    }
   },
   refreshInfo: async () => {
     const seq = ++infoSeq;
