@@ -1,0 +1,426 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+import { describe, it, beforeEach } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const testDir = path.dirname(fileURLToPath(import.meta.url));
+const srcDir = path.resolve(testDir, '../src');
+
+// 解析 src 内无后缀的 TypeScript 模块导入，直接测生产源码。
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      context.parentURL?.startsWith('file://') &&
+      !path.extname(specifier)
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      for (const ext of ['.ts', '.tsx']) {
+        const candidate = path.resolve(parentDir, `${specifier}${ext}`);
+        if (fs.existsSync(candidate)) {
+          return { url: pathToFileURL(candidate).href, shortCircuit: true };
+        }
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function createFetchMock(routes) {
+  const calls = [];
+  const impl = async (input, init = {}) => {
+    const url = new URL(String(input), 'http://127.0.0.1');
+    const method = (init.method || 'GET').toUpperCase();
+    const call = { method, pathname: url.pathname, search: url.search, body: init.body };
+    calls.push(call);
+    const handler = routes[`${method} ${url.pathname}`] ?? routes[url.pathname];
+    if (!handler) return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+    return handler(call, url);
+  };
+  return { calls, impl };
+}
+
+const sampleInfo = {
+  version: 'test',
+  branding: {
+    name: '示例工作台',
+    subtitle: '团队文件空间',
+    logo_url: 'https://example.invalid/logo.png',
+    favicon_url: 'https://example.invalid/favicon.ico',
+    primary_color: '#1f5fa8',
+    default_theme: 'dark',
+    login_title: '欢迎登录',
+    login_description: '请使用平台账号登录。',
+    login_notice: '维护公告',
+    footer: '页脚信息',
+  },
+  features: {},
+  auth: { providers: [{ id: 'local', name: '账号密码', type: 'local', login_url: '/api/v1/auth/login' }] },
+};
+
+const sampleMe = {
+  user: { id: 1, username: 'admin', role: 'admin' },
+  permissions: ['*'],
+};
+
+const { useSession } = await import(pathToFileURL(path.join(srcDir, 'store/session.ts')).href);
+const brandingDraftModule = await import(pathToFileURL(path.join(srcDir, 'pages/brandingDraft.ts')).href);
+const {
+  BRAND_FIELDS,
+  APPEARANCE_FIELDS,
+  applyBrandingBatch,
+  canWriteBranding,
+  getChangedFields,
+  toDraft,
+} = brandingDraftModule;
+
+describe('system/info 读取状态与品牌外观写入门禁', () => {
+  beforeEach(() => {
+    useSession.setState({
+      status: 'loading',
+      me: null,
+      info: null,
+      infoStatus: 'idle',
+      infoError: null,
+      providers: [{ id: 'local', name: '账号密码', type: 'local', login_url: '/api/v1/auth/login' }],
+      error: null,
+    });
+  });
+
+  it('bootstrap 中 /api/v1/system/info 返回 503 时标记 error 且禁止写入和恢复默认', async () => {
+    const mock = createFetchMock({
+      'GET /api/v1/system/info': () => jsonResponse({ error: { code: 'unavailable', message: '服务暂不可用' } }, 503),
+      'GET /api/v1/auth/providers': () => jsonResponse({ items: [], total: 0 }),
+      'GET /api/v1/auth/me': () => jsonResponse(sampleMe),
+    });
+    globalThis.fetch = mock.impl;
+
+    await useSession.getState().bootstrap();
+
+    const state = useSession.getState();
+    assert.equal(state.status, 'authenticated');
+    assert.equal(state.info, null);
+    assert.equal(state.infoStatus, 'error');
+    assert.equal(state.infoError, '服务暂不可用');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+
+    // 即使直接触发保存或恢复默认，也不应发出任何 PUT/DELETE 请求。
+    const mutations = [];
+    const saveResult = await applyBrandingBatch({
+      action: 'save',
+      targetFields: ['name'],
+      draft: { ...toDraft(), name: '误覆盖名称' },
+      canWrite: canWriteBranding(state.infoStatus, state.info),
+      put: async (field, value) => mutations.push(['PUT', field, value]),
+      remove: async (field) => mutations.push(['DELETE', field]),
+      refresh: async () => useSession.getState().refreshInfo(),
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+    const resetResult = await applyBrandingBatch({
+      action: 'reset',
+      targetFields: BRAND_FIELDS,
+      draft: toDraft(),
+      canWrite: canWriteBranding(state.infoStatus, state.info),
+      put: async (field, value) => mutations.push(['PUT', field, value]),
+      remove: async (field) => mutations.push(['DELETE', field]),
+      refresh: async () => useSession.getState().refreshInfo(),
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+    const appearanceReset = await applyBrandingBatch({
+      action: 'reset',
+      targetFields: APPEARANCE_FIELDS,
+      draft: toDraft(),
+      canWrite: canWriteBranding(state.infoStatus, state.info),
+      put: async (field, value) => mutations.push(['PUT', field, value]),
+      remove: async (field) => mutations.push(['DELETE', field]),
+      refresh: async () => useSession.getState().refreshInfo(),
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(saveResult.ok, false);
+    assert.equal(resetResult.ok, false);
+    assert.equal(appearanceReset.ok, false);
+    assert.deepEqual(mutations, []);
+  });
+
+  it('providers 失败但 system/info 成功时不应误锁品牌与外观配置', async () => {
+    const mock = createFetchMock({
+      'GET /api/v1/system/info': () => jsonResponse(sampleInfo),
+      'GET /api/v1/auth/providers': () => jsonResponse({ error: { code: 'err', message: 'providers down' } }, 503),
+      'GET /api/v1/auth/me': () => jsonResponse(sampleMe),
+    });
+    globalThis.fetch = mock.impl;
+
+    await useSession.getState().bootstrap();
+
+    const state = useSession.getState();
+    assert.equal(state.infoStatus, 'ready');
+    assert.equal(state.infoError, null);
+    assert.equal(state.error, 'providers down');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), true);
+  });
+
+  it('system/info 失败后重试成功会切到 ready 并开放写入', async () => {
+    let attempts = 0;
+    const mock = createFetchMock({
+      'GET /api/v1/system/info': () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return jsonResponse({ error: { code: 'unavailable', message: '暂时失败' } }, 503);
+        }
+        return jsonResponse(sampleInfo);
+      },
+      'GET /api/v1/auth/providers': () => jsonResponse({ items: [], total: 0 }),
+      'GET /api/v1/auth/me': () => jsonResponse(sampleMe),
+    });
+    globalThis.fetch = mock.impl;
+
+    await useSession.getState().bootstrap();
+    assert.equal(useSession.getState().infoStatus, 'error');
+    assert.equal(canWriteBranding(useSession.getState().infoStatus, useSession.getState().info), false);
+
+    await useSession.getState().refreshInfo();
+    const state = useSession.getState();
+    assert.equal(attempts, 2);
+    assert.equal(state.infoStatus, 'ready');
+    assert.equal(state.infoError, null);
+    assert.equal(state.info?.branding?.name, '示例工作台');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), true);
+  });
+
+  it('刷新失败时保留已读取信息但把 infoStatus 置为 error，阻止后续盲写', async () => {
+    let shouldFail = false;
+    const mock = createFetchMock({
+      'GET /api/v1/system/info': () => {
+        if (shouldFail) {
+          return jsonResponse({ error: { code: 'unavailable', message: '刷新失败' } }, 503);
+        }
+        return jsonResponse(sampleInfo);
+      },
+      'GET /api/v1/auth/providers': () => jsonResponse({ items: [], total: 0 }),
+      'GET /api/v1/auth/me': () => jsonResponse(sampleMe),
+    });
+    globalThis.fetch = mock.impl;
+
+    await useSession.getState().bootstrap();
+    assert.equal(useSession.getState().infoStatus, 'ready');
+
+    shouldFail = true;
+    await assert.rejects(() => useSession.getState().refreshInfo());
+
+    const state = useSession.getState();
+    assert.equal(state.info?.branding?.name, '示例工作台');
+    assert.equal(state.infoStatus, 'error');
+    assert.equal(state.infoError, '刷新失败');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+  });
+
+  it('并发 refreshInfo 时过期的失败响应不会覆盖较新的成功响应', async () => {
+    let rejectFirst;
+    let resolveSecond;
+    let callCount = 0;
+    globalThis.fetch = async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Promise((_resolve, reject) => {
+          rejectFirst = () => reject(new TypeError('network down'));
+        });
+      }
+      return new Promise((resolve) => {
+        resolveSecond = () => resolve(jsonResponse(sampleInfo));
+      });
+    };
+
+    const first = useSession.getState().refreshInfo().catch(() => 'caught-first');
+    const second = useSession.getState().refreshInfo();
+    resolveSecond();
+    await second;
+    rejectFirst();
+    await first;
+
+    const state = useSession.getState();
+    assert.equal(state.infoStatus, 'ready');
+    assert.equal(state.infoError, null);
+    assert.equal(state.info?.branding?.name, '示例工作台');
+  });
+
+  it('逐项保存中途失败时会汇报已生效项、失败项和未处理项，并仅需重试剩余项', async () => {
+    const serverBranding = { ...sampleInfo.branding };
+    const draft = { ...toDraft(serverBranding), name: '新名称', subtitle: '新副标题', footer: '新页脚' };
+    const changed = getChangedFields(draft, toDraft(serverBranding), BRAND_FIELDS);
+    assert.deepEqual(changed, ['name', 'subtitle', 'footer']);
+
+    const sent = [];
+    let failSubtitle = true;
+    const result = await applyBrandingBatch({
+      action: 'save',
+      targetFields: changed,
+      draft,
+      canWrite: true,
+      put: async (field, value) => {
+        sent.push([field, value]);
+        if (field === 'subtitle' && failSubtitle) {
+          throw new Error('HTTP 500');
+        }
+        serverBranding[field] = value;
+      },
+      remove: async (field) => {
+        sent.push([field, 'DELETE']);
+        serverBranding[field] = '';
+      },
+      refresh: async () => {
+        useSession.setState({ info: { ...sampleInfo, branding: { ...serverBranding } }, infoStatus: 'ready', infoError: null });
+      },
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.refreshFailed, false);
+    assert.deepEqual(result.succeeded, ['name']);
+    assert.equal(result.failed, 'subtitle');
+    assert.deepEqual(result.pending, ['footer']);
+    assert.match(result.error, /已生效：平台名称/);
+    assert.match(result.error, /保存「副标题」失败：HTTP 500/);
+    assert.match(result.error, /未处理：页脚/);
+    assert.deepEqual(sent, [
+      ['name', '新名称'],
+      ['subtitle', '新副标题'],
+    ]);
+
+    // 刷新后，已生效项不再出现在待保存列表，仅重试剩余项。
+    const remaining = getChangedFields(draft, toDraft(serverBranding), BRAND_FIELDS);
+    assert.deepEqual(remaining, ['subtitle', 'footer']);
+
+    failSubtitle = false;
+    sent.length = 0;
+    const retryResult = await applyBrandingBatch({
+      action: 'save',
+      targetFields: remaining,
+      draft,
+      canWrite: true,
+      put: async (field, value) => {
+        sent.push([field, value]);
+        serverBranding[field] = value;
+      },
+      remove: async (field) => {
+        sent.push([field, 'DELETE']);
+        serverBranding[field] = '';
+      },
+      refresh: async () => {
+        useSession.setState({ info: { ...sampleInfo, branding: { ...serverBranding } }, infoStatus: 'ready', infoError: null });
+      },
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(retryResult.ok, true);
+    assert.deepEqual(sent, [
+      ['subtitle', '新副标题'],
+      ['footer', '新页脚'],
+    ]);
+  });
+
+  it('全部写入成功但后续 refreshInfo 失败时返回 refreshFailed 并提示重试', async () => {
+    const result = await applyBrandingBatch({
+      action: 'save',
+      targetFields: ['name'],
+      draft: { ...toDraft(sampleInfo.branding), name: '新名称' },
+      canWrite: true,
+      put: async () => undefined,
+      remove: async () => undefined,
+      refresh: async () => {
+        throw new Error('服务暂不可用');
+      },
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.refreshFailed, true);
+    assert.equal(result.failed, null);
+    assert.deepEqual(result.succeeded, ['name']);
+    assert.match(result.error, /已提交保存（平台名称）/);
+    assert.match(result.error, /重新读取配置失败：服务暂不可用/);
+  });
+
+  it('恢复默认中途失败时会汇报已恢复项、失败项和未处理项', async () => {
+    const result = await applyBrandingBatch({
+      action: 'reset',
+      targetFields: ['name', 'subtitle', 'logo_url'],
+      draft: toDraft(sampleInfo.branding),
+      canWrite: true,
+      put: async () => undefined,
+      remove: async (field) => {
+        if (field === 'subtitle') throw new Error('删除失败');
+      },
+      refresh: async () => undefined,
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.succeeded, ['name']);
+    assert.equal(result.failed, 'subtitle');
+    assert.deepEqual(result.pending, ['logo_url']);
+    assert.match(result.error, /已恢复：平台名称/);
+    assert.match(result.error, /恢复默认「副标题」失败：删除失败/);
+    assert.match(result.error, /未处理：Logo 地址/);
+  });
+
+  it('system/info 返回非对象 200 响应时按读取失败处理', async () => {
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), 'http://127.0.0.1');
+      if (url.pathname === '/api/v1/system/info') {
+        return new Response('<html>bad gateway</html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      }
+      if (url.pathname === '/api/v1/auth/providers') {
+        return jsonResponse({ items: [], total: 0 });
+      }
+      return jsonResponse(sampleMe);
+    };
+
+    await useSession.getState().bootstrap();
+
+    const state = useSession.getState();
+    assert.equal(state.infoStatus, 'error');
+    assert.equal(state.info, null);
+    assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+    assert.equal(canWriteBranding('idle', sampleInfo), false);
+    assert.equal(canWriteBranding('loading', sampleInfo), false);
+  });
+
+  it('逐项保存失败且随后的 refreshInfo 也失败时同时提示两部分错误', async () => {
+    const result = await applyBrandingBatch({
+      action: 'save',
+      targetFields: ['name', 'subtitle', 'footer'],
+      draft: { ...toDraft(sampleInfo.branding), name: '新名称', subtitle: '新副标题', footer: '新页脚' },
+      canWrite: true,
+      put: async (field) => {
+        if (field === 'subtitle') throw new Error('写入失败');
+      },
+      remove: async () => undefined,
+      refresh: async () => {
+        throw new Error('HTTP 503');
+      },
+      formatErr: (reason) => (reason instanceof Error ? reason.message : String(reason)),
+    });
+
+    assert.equal(result.ok, false);
+    assert.equal(result.refreshFailed, true);
+    assert.deepEqual(result.succeeded, ['name']);
+    assert.equal(result.failed, 'subtitle');
+    assert.deepEqual(result.pending, ['footer']);
+    assert.match(result.error, /已生效：平台名称/);
+    assert.match(result.error, /未处理：页脚/);
+    assert.match(result.error, /重新读取最新状态也失败（HTTP 503）/);
+  });
+});
