@@ -423,4 +423,244 @@ describe('system/info 读取状态与品牌外观写入门禁', () => {
     assert.match(result.error, /未处理：页脚/);
     assert.match(result.error, /重新读取最新状态也失败（HTTP 503）/);
   });
+
+  it('bootstrap 等待 /auth/me 期间较新的 refreshInfo 返回 503 时，旧请求不能重新打开写入门禁', async () => {
+    let resolveMe;
+    let markMeStarted;
+    const meStarted = new Promise((resolve) => {
+      markMeStarted = resolve;
+    });
+    let infoCalls = 0;
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), 'http://127.0.0.1');
+      if (url.pathname === '/api/v1/system/info') {
+        infoCalls += 1;
+        if (infoCalls === 1) return jsonResponse(sampleInfo);
+        return jsonResponse({ error: { code: 'unavailable', message: '刷新失败' } }, 503);
+      }
+      if (url.pathname === '/api/v1/auth/providers') {
+        return jsonResponse({ items: [], total: 0 });
+      }
+      if (url.pathname === '/api/v1/auth/me') {
+        return new Promise((resolve) => {
+          resolveMe = () => resolve(jsonResponse(sampleMe));
+          markMeStarted();
+        });
+      }
+      return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+    };
+
+    const boot = useSession.getState().bootstrap();
+    await meStarted;
+
+    await assert.rejects(() => useSession.getState().refreshInfo());
+    assert.equal(useSession.getState().infoStatus, 'error');
+    assert.equal(useSession.getState().infoError, '刷新失败');
+    assert.equal(canWriteBranding(useSession.getState().infoStatus, useSession.getState().info), false);
+
+    resolveMe();
+    await boot;
+
+    const state = useSession.getState();
+    assert.equal(state.status, 'authenticated');
+    assert.equal(state.me?.user?.username, 'admin');
+    assert.equal(state.infoStatus, 'error');
+    assert.equal(state.infoError, '刷新失败');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+  });
+
+  it('bootstrap 的 /auth/me 返回 401 或 500 时，也不能覆盖较新的 refreshInfo 失败状态', async () => {
+    for (const meStatus of [401, 500]) {
+      useSession.setState({
+        status: 'loading',
+        me: null,
+        info: null,
+        infoStatus: 'idle',
+        infoError: null,
+        providers: [{ id: 'local', name: '账号密码', type: 'local', login_url: '/api/v1/auth/login' }],
+        error: null,
+      });
+      let resolveMe;
+      let markMeStarted;
+      const meStarted = new Promise((resolve) => {
+        markMeStarted = resolve;
+      });
+      let infoCalls = 0;
+      globalThis.fetch = async (input) => {
+        const url = new URL(String(input), 'http://127.0.0.1');
+        if (url.pathname === '/api/v1/system/info') {
+          infoCalls += 1;
+          if (infoCalls === 1) return jsonResponse(sampleInfo);
+          return jsonResponse({ error: { code: 'unavailable', message: `刷新失败-${meStatus}` } }, 503);
+        }
+        if (url.pathname === '/api/v1/auth/providers') {
+          return jsonResponse({ items: [], total: 0 });
+        }
+        if (url.pathname === '/api/v1/auth/me') {
+          return new Promise((resolve) => {
+            resolveMe = () => resolve(jsonResponse({ error: { code: 'err', message: `me-${meStatus}` } }, meStatus));
+            markMeStarted();
+          });
+        }
+        return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+      };
+
+      const boot = useSession.getState().bootstrap();
+      await meStarted;
+
+      await assert.rejects(() => useSession.getState().refreshInfo());
+      resolveMe();
+      await boot;
+
+      const state = useSession.getState();
+      assert.equal(state.status, meStatus === 401 ? 'anonymous' : 'error');
+      assert.equal(state.infoStatus, 'error');
+      assert.equal(state.infoError, `刷新失败-${meStatus}`);
+      assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+    }
+  });
+
+  it('bootstrap 等待 /auth/me 期间较新的 refreshInfo 仍在加载或已成功时，旧请求不得覆盖新状态', async () => {
+    const newerInfo = {
+      ...sampleInfo,
+      branding: { ...sampleInfo.branding, name: '较新名称' },
+    };
+    let resolveMe;
+    let markMeStarted;
+    const meStarted = new Promise((resolve) => {
+      markMeStarted = resolve;
+    });
+    let resolveRefresh;
+    let infoCalls = 0;
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), 'http://127.0.0.1');
+      if (url.pathname === '/api/v1/system/info') {
+        infoCalls += 1;
+        if (infoCalls === 1) {
+          return jsonResponse({ error: { code: 'unavailable', message: '旧失败' } }, 503);
+        }
+        return new Promise((resolve) => {
+          resolveRefresh = () => resolve(jsonResponse(newerInfo));
+        });
+      }
+      if (url.pathname === '/api/v1/auth/providers') {
+        return jsonResponse({ items: [], total: 0 });
+      }
+      if (url.pathname === '/api/v1/auth/me') {
+        return new Promise((resolve) => {
+          resolveMe = () => resolve(jsonResponse(sampleMe));
+          markMeStarted();
+        });
+      }
+      return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+    };
+
+    const boot = useSession.getState().bootstrap();
+    await meStarted;
+
+    const refresh = useSession.getState().refreshInfo();
+    assert.equal(useSession.getState().infoStatus, 'loading');
+
+    // 先让旧 bootstrap 完成，此时应保留较新 refreshInfo 的 loading 状态。
+    resolveMe();
+    await boot;
+    assert.equal(useSession.getState().status, 'authenticated');
+    assert.equal(useSession.getState().infoStatus, 'loading');
+    assert.equal(canWriteBranding(useSession.getState().infoStatus, useSession.getState().info), false);
+
+    resolveRefresh();
+    await refresh;
+    assert.equal(useSession.getState().infoStatus, 'ready');
+    assert.equal(useSession.getState().info?.branding?.name, '较新名称');
+    assert.equal(canWriteBranding(useSession.getState().infoStatus, useSession.getState().info), true);
+  });
+
+  it('并发 bootstrap 时较旧的 bootstrap 不能覆盖较新 bootstrap 的配置或登录状态', async () => {
+    let resolveFirstMe;
+    let markFirstMeStarted;
+    const firstMeStarted = new Promise((resolve) => {
+      markFirstMeStarted = resolve;
+    });
+    let infoCalls = 0;
+    let meCalls = 0;
+    let providerCalls = 0;
+    const newerProviders = [{ id: 'new-provider', name: '新登录方式', type: 'oidc', login_url: '/api/v1/auth/oidc/new/login' }];
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), 'http://127.0.0.1');
+      if (url.pathname === '/api/v1/system/info') {
+        infoCalls += 1;
+        if (infoCalls === 1) return jsonResponse(sampleInfo);
+        return jsonResponse({ error: { code: 'unavailable', message: '新引导失败' } }, 503);
+      }
+      if (url.pathname === '/api/v1/auth/providers') {
+        providerCalls += 1;
+        if (providerCalls === 1) {
+          return jsonResponse({ items: [{ id: 'old', name: '旧方式', type: 'local', login_url: '/api/v1/auth/login' }], total: 1 });
+        }
+        return jsonResponse({ items: newerProviders, total: 1 });
+      }
+      if (url.pathname === '/api/v1/auth/me') {
+        meCalls += 1;
+        if (meCalls === 1) {
+          return new Promise((resolve) => {
+            resolveFirstMe = () => resolve(jsonResponse({ error: { code: 'unauthorized', message: 'expired' } }, 401));
+            markFirstMeStarted();
+          });
+        }
+        return jsonResponse(sampleMe);
+      }
+      return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+    };
+
+    const firstBoot = useSession.getState().bootstrap();
+    await firstMeStarted;
+
+    await useSession.getState().bootstrap();
+    assert.equal(useSession.getState().status, 'authenticated');
+    assert.equal(useSession.getState().infoStatus, 'error');
+
+    resolveFirstMe();
+    await firstBoot;
+
+    const state = useSession.getState();
+    assert.equal(state.status, 'authenticated');
+    assert.equal(state.info, null);
+    assert.equal(state.infoStatus, 'error');
+    assert.equal(state.infoError, '新引导失败');
+    assert.deepEqual(state.providers, newerProviders);
+    assert.equal(canWriteBranding(state.infoStatus, state.info), false);
+  });
+
+  it('bootstrap 等待 /auth/me 期间已通过 setAuthenticated 登录时，旧 401 不得退出登录', async () => {
+    let resolveMe;
+    let markMeStarted;
+    const meStarted = new Promise((resolve) => {
+      markMeStarted = resolve;
+    });
+    globalThis.fetch = async (input) => {
+      const url = new URL(String(input), 'http://127.0.0.1');
+      if (url.pathname === '/api/v1/system/info') return jsonResponse(sampleInfo);
+      if (url.pathname === '/api/v1/auth/providers') return jsonResponse({ items: [], total: 0 });
+      if (url.pathname === '/api/v1/auth/me') {
+        return new Promise((resolve) => {
+          resolveMe = () => resolve(jsonResponse({ error: { code: 'unauthorized', message: 'expired' } }, 401));
+          markMeStarted();
+        });
+      }
+      return jsonResponse({ error: { code: 'not_found', message: 'not found' } }, 404);
+    };
+
+    const boot = useSession.getState().bootstrap();
+    await meStarted;
+
+    useSession.getState().setAuthenticated(sampleMe);
+    resolveMe();
+    await boot;
+
+    const state = useSession.getState();
+    assert.equal(state.status, 'authenticated');
+    assert.equal(state.me?.user?.username, 'admin');
+    assert.equal(state.infoStatus, 'ready');
+    assert.equal(canWriteBranding(state.infoStatus, state.info), true);
+  });
 });

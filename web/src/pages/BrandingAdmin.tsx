@@ -65,7 +65,9 @@ function useBrandingDraft(fields: Field[]) {
   async function retry() {
     try {
       await refreshInfo();
-      const latestBranding = useSession.getState().info?.branding;
+      const latest = useSession.getState();
+      if (!canWriteBranding(latest.infoStatus, latest.info)) return;
+      const latestBranding = latest.info?.branding;
       if (!hasLocalEditsRef.current || refreshOnlyErrorRef.current) {
         hasLocalEditsRef.current = false;
         refreshOnlyErrorRef.current = false;
